@@ -7,5 +7,8 @@ bwt: src/main.cpp src/bwt.hpp src/bwt_dc.hpp
 check: bwt
 	./bwt check
 
+bench: bwt
+	./bench.sh
+
 help:
-	@echo "Targets: bwt, check, (T2) bwt_seq, (T3) bwt_par, (T4) bench"
+	@echo "Targets: bwt, check, bench"

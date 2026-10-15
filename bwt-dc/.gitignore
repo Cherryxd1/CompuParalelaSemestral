@@ -1,0 +1,5 @@
+# Binaries and local data (never commit)
+/bwt
+*.csv
+data/
+build/
