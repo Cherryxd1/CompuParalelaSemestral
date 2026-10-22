@@ -14,7 +14,9 @@
 #endif
 
 #include "bwt.hpp"
-#include "bwt_dc.hpp"
+#include "bwt_common.hpp"
+#include "bwt_seq.hpp"
+#include "bwt_par.hpp"
 
 namespace {
 

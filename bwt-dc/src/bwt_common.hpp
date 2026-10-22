@@ -1,0 +1,101 @@
+#pragma once
+// Piezas compartidas por la BWT divide y vencerás (secuencial y paralela):
+// parámetros, codificación del alfabeto, comparación de sufijos, contexto,
+// hojas (leaf_seq) y primitivas de rank/búsqueda usadas por los merges.
+#include <algorithm>
+#include <cstdint>
+#include <numeric>
+#include <string>
+#include <vector>
+
+namespace bwtdc {
+
+constexpr int kSent = -1;     // pending char: predecessor outside the chunk
+constexpr int kOccBlk = 64;   // rank checkpoint every 64 positions
+
+struct Params {
+    int leaf = 32768;   // max chunk size solved directly (also task cutoff in T3)
+    int grain = 16384;  // block size of the parallel merge stages in T3
+};
+
+struct Encoded {
+    std::vector<uint8_t> t;  // codes, t.back() == 0 ('$')
+    std::vector<char> back;  // back[c] = original byte; back[0] = '$'
+    int sigma = 0;           // distinct codes including '$'
+};
+
+// Map bytes to 1..sigma-1 preserving order; '$' (original) is an error here:
+// callers pass raw text WITHOUT sentinel, we append '$' as code 0.
+inline Encoded encode(const std::string& raw) {
+    bool seen[256] = {false};
+    for (unsigned char b : raw) seen[b] = true;
+    int code[256] = {0};
+    std::vector<char> back;
+    back.push_back('$');
+    int next = 1;
+    for (int b = 0; b < 256; ++b)
+        if (seen[b]) {
+            code[b] = next++;
+            back.push_back(static_cast<char>(b));
+        }
+    Encoded e;
+    e.t.resize(raw.size() + 1);
+    for (std::size_t i = 0; i < raw.size(); ++i) e.t[i] = static_cast<uint8_t>(code[static_cast<unsigned char>(raw[i])]);
+    e.t[raw.size()] = 0;
+    e.back = std::move(back);
+    e.sigma = next;
+    return e;
+}
+
+inline int cmp_suf(const std::vector<uint8_t>& t, int a, int b) {
+    const std::size_t n = t.size();
+    const std::size_t len = n - static_cast<std::size_t>(a > b ? a : b);
+    for (std::size_t i = 0; i < len; ++i) {
+        uint8_t ca = t[static_cast<std::size_t>(a) + i];
+        uint8_t cb = t[static_cast<std::size_t>(b) + i];
+        if (ca != cb) return ca < cb ? -1 : 1;
+    }
+    const std::size_t la = n - static_cast<std::size_t>(a);
+    const std::size_t lb = n - static_cast<std::size_t>(b);
+    return la == lb ? 0 : (la < lb ? -1 : 1);
+}
+
+struct Ctx {
+    const std::vector<uint8_t>* tp;
+    int n = 0, sigma = 0;
+    Params p;
+    std::vector<int> sa[2];  // chunk [lo,hi) lives at indexes [lo,hi)
+    std::vector<int> b[2];   // BWT codes, kSent = pending
+    std::vector<int> gap;    // work array, mL+1 cells at [lo,mid]
+    std::vector<int> inv;    // work array, inverse SA of T_R over [mid,hi)
+};
+
+inline void leaf_seq(Ctx& c, int lo, int hi, int d) {
+    const auto& t = *c.tp;
+    int* sa = c.sa[d].data() + lo;
+    int* b = c.b[d].data() + lo;
+    std::iota(sa, sa + (hi - lo), lo);
+    std::sort(sa, sa + (hi - lo), [&](int x, int y) { return cmp_suf(t, x, y) < 0; });
+    for (int i = 0; i < hi - lo; ++i) b[i] = (sa[i] > lo) ? t[static_cast<std::size_t>(sa[i] - 1)] : kSent;
+}
+
+inline int rank_ch(const int* b, const int* occ, int sigma, int ch, int k) {
+    int blk = k / kOccBlk;
+    int r = occ[static_cast<std::size_t>(blk) * static_cast<std::size_t>(sigma) + static_cast<std::size_t>(ch)];
+    for (int i = blk * kOccBlk; i < k; ++i) r += (b[i] == ch);
+    return r;
+}
+
+inline int count_less(const std::vector<uint8_t>& t, const int* saL, int mL, int j) {
+    int lo = 0, hi = mL;
+    while (lo < hi) {
+        int m = lo + (hi - lo) / 2;
+        if (cmp_suf(t, saL[m], j) < 0)
+            lo = m + 1;
+        else
+            hi = m;
+    }
+    return lo;
+}
+
+}  // namespace bwtdc
