@@ -28,7 +28,7 @@ python3 summary.py < smoke.csv
 
 - Timing excludes load/encode (measured only around the algorithm).
 - 1 warmup per config (excluded), then REPS timed reps; report the median.
-- `OMP_PROC_BIND=close`, thread counts from `P_LIST` (default `1 2 4 8`).
+- `OMP_PROC_BIND=close`, thread counts from `P_LIST` (default `1 2 4 8 12`).
 - Metrics: `S_p = T(par,1) / T(par,p)`, `E_p = S_p / p`; extra column vs `dc` (sequential path).
 - Honesty note: on uniform random DNA most time is leaf sorting, so expect
   modest speedups; the paper's contribution (parallel merge) shows best on

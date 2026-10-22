@@ -1,0 +1,5 @@
+# Tooling (not part of the project)
+.atl/
+# OS
+Thumbs.db
+.DS_Store

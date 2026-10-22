@@ -1,0 +1,494 @@
+\documentclass[conference,a4paper]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands]{babel}
+\addto\captionsspanish{\renewcommand{\tablename}{Tabla}}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
+
+\definecolor{IEEEblue}{RGB}{0,51,102}
+\definecolor{IEEEgray}{RGB}{245,247,250}
+\definecolor{IEEEaccent}{RGB}{180,40,40}
+\definecolor{colL}{RGB}{230,126,34}
+\definecolor{colR}{RGB}{41,128,185}
+\definecolor{h1c}{RGB}{46,160,67}
+\definecolor{h2c}{RGB}{214,158,0}
+
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=IEEEblue,citecolor=IEEEblue,urlcolor=IEEEblue}
+\def\IEEEkeywordsname{Palabras clave}
+
+% Reduce tablas y figuras solo si no caben en la columna (nunca las agranda)
+\newcommand{\fitcol}[1]{\resizebox{\ifdim\width>\columnwidth\columnwidth\else\width\fi}{!}{#1}}
+
+\tikzset{
+  nodo/.style={draw=IEEEblue, fill=IEEEgray, rounded corners=2pt, align=center, font=\scriptsize, inner sep=3pt},
+  hoja/.style={nodo, minimum width=1.9cm},
+  celda/.style={draw=black!70, minimum width=0.7cm, minimum height=0.6cm, inner sep=0pt, font=\small\ttfamily},
+  celdaL/.style={celda, fill=colL!25},
+  celdaR/.style={celda, fill=colR!25},
+  celdaU/.style={celda, draw=IEEEaccent, very thick},
+  % filas de la figura de fusion de hojas (Paso 2)
+  suf/.style={draw=black!70, minimum width=1.9cm, minimum height=0.5cm, inner sep=1pt, font=\scriptsize\ttfamily},
+  sufL/.style={suf, fill=colL!25},
+  sufR/.style={suf, fill=colR!25},
+  lt/.style={draw=black!70, minimum width=0.5cm, minimum height=0.5cm, inner sep=0pt, font=\scriptsize\ttfamily},
+  ltL/.style={lt, fill=colL!25},
+  ltR/.style={lt, fill=colR!25},
+  ltRU/.style={lt, fill=colR!25, draw=IEEEaccent, very thick},
+  flecha/.style={-{Stealth[length=2mm]}, thick},
+}
+
+\begin{document}
+
+\title{Construcción paralela de la Transformada de Burrows-Wheeler mediante divide y vencerás: comparación con el algoritmo secuencial BWT-IS}
+
+\author{\IEEEauthorblockN{Catalina Toro Plaza}
+\IEEEauthorblockA{Magíster en Ciencias de la Computación\\
+Universidad del Bío-Bío, Chillán, Chile\\
+Avance 1 --- Proyecto semestral de Computación Paralela --- Octubre 2026}}
+
+\maketitle
+
+\begin{abstract}
+La Transformada de Burrows-Wheeler (BWT) es un reordenamiento de un texto que se utiliza para crear índices comprimidos y buscar rápidamente en textos de gran tamaño, como los genomas. Calcularla de forma directa es costoso en memoria. BWT-IS es un algoritmo secuencial rápido que usa un solo núcleo del procesador. Hayashi y Taura (2013) proponen una versión paralela: partir el texto en trozos, calcular la BWT de cada uno y fusionarlas de a pares, repartiendo el trabajo entre múltiples núcleos. Este proyecto tiene como objetivo principal implementa esa estrategia divide y vencerás con fusión paralela (OpenMP) y la compara con la misma versión secuencial D\&C, sobre el dataset de ADN \texttt{dna} de Pizza\&Chili, analizando tiempo, \emph{speedup} y eficiencia. Este avance explica el problema y el algoritmo BWT paralelo con un ejemplo paso a paso.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Transformada de Burrows-Wheeler, divide y vencerás, arreglo gap, LF-mapping, computación paralela.
+\end{IEEEkeywords}
+
+%==========================================================
+\section{Introducción}\label{sec:intro}
+
+\subsection{Contexto}
+Un genoma es un texto de larga longitud con cientos de millones de caracteres (A, C, G, T). Para buscar patrones sin leerlo por completo se utiliza un índice, como el índice de un libro. Un algoritmo clásico para este problema es el \emph{arreglo de sufijos} (\emph{suffix array}, SA) \cite{manber1990}: la lista, ordenada alfabéticamente, de las posiciones de todos los sufijos del texto. Un \emph{sufijo} es el trozo que va desde una posición hasta el final. El problema es su tamaño: para $n$ letras ocupa $\Omega(n\log n)$ bits \cite{hayashi2013}. Por ejemplo, unos 800~MB para un texto de 200~MB.
+
+Los índices comprimidos, como el \emph{FM-Index} \cite{ferragina2000}, ocupan mucho menos. Su primer paso es calcular la \emph{Transformada de Burrows-Wheeler} (BWT) \cite{burrows1994}, un reordenamiento del texto que se define en la Sección~\ref{subsec:fundamentos}. Pero la forma directa de calcularla vuelve a necesitar el SA completo. El algoritmo \textbf{BWT-IS} \cite{okanohara2009} la calcula sin el SA completo, en tiempo proporcional a $n$ (se escribe $O(n)$), pero es \emph{secuencial}: usa un solo núcleo, una de las unidades de cálculo del procesador. Hayashi y Taura \cite{hayashi2013} proponen una versión que reparte el trabajo entre varios núcleos, basada en \emph{divide y vencerás} (D\&C, del inglés \emph{divide and conquer}).
+
+Optimizar la construcción de la BWT es importante porque el costo de un índice comprimido no refleja necesariamente los recursos que se necesitan para construirlo \cite{hayashi2013}. Los algoritmos basados en el arreglo de sufijos pueden requerir mucha memoria temporal, una limitación al trabajar con genomas grandes. BWT-IS reduce ese costo y alcanza tiempo lineal \cite{okanohara2009}, pero, al ser secuencial, no reparte el cálculo entre varios núcleos. Hayashi y Taura \cite{hayashi2013} exploran esa posibilidad con una construcción paralela de menor espacio que el requerido por el SA completo; sin embargo, aun así el paralelismo no garantiza una mejora para toda entrada o cantidad de hebras. Es por esto que este proyecto compara la versión paralela (OpenMP) con la misma D\&C secuencial y vencerás sobre datos de ADN, midiendo tiempo, \emph{speedup} y eficiencia para determinar en qué condiciones la paralelización resulta conveniente.
+
+\subsection{Definición del problema}
+\textbf{Entrada:} un texto $T$ de $n$ letras, al que se agrega al final un carácter especial \texttt{\$} (el \emph{centinela}), menor que cualquier letra.
+\textbf{Salida:} la BWT de $T$.
+\textbf{Condiciones:} el resultado debe ser exacto, la memoria debe ser menor que la del SA completo y el tiempo debe ser el menor posible usando $p$ \emph{hebras} (líneas de ejecución independientes, cada una en un núcleo).
+
+\textbf{Pregunta del proyecto:} ¿cuánto más rápido es el merge paralelo al aumentar las hebras, respecto a la misma D\&C secuencial? Esto se mide con el \emph{speedup} (aceleración): cuántas veces más rápido corre un programa con $p$ hebras que con una sola. Como referencia, en \cite{hayashi2013} el algoritmo paralelo con 24 hebras (108,6~s) alcanzó un tiempo similar al de BWT-IS (105,8~s) sobre el cromosoma 1 humano.
+
+\subsection{Objetivos}
+\textbf{General.} Implementar la versi��n paralela (OpenMP) del D\&C con fus��n paralela y compararla con la misma D\&C secuencial.
+
+\textbf{Específicos.}
+\begin{enumerate}
+\item Implementar en C++ el algoritmo D\&C con fusión secuencial.
+\item Paralelizarlo con tareas, incluyendo la fusión.
+\item Medir tiempo, \emph{speedup} y eficiencia según el número de hebras, sobre el dataset \texttt{dna} de Pizza\&Chili \cite{pizzachili}, frente a la versi��n secuencial D\&C. La memoria es opcional.
+\end{enumerate}
+Por la duración del semestre, se dará especial atención a la fusión, la etapa más crítica del algoritmo.
+
+\subsection{Organización}
+La Sección~\ref{sec:alg} explica el algoritmo en cuatro partes: la idea general (\ref{subsec:conceptual}), los fundamentos teóricos (\ref{subsec:fundamentos}), la descripción detallada (\ref{subsec:detallada}) y un ejemplo paso a paso con la palabra \texttt{bananas\$} (\ref{subsec:ejemplo}).
+
+%==========================================================
+\section{Algoritmo propuesto}\label{sec:alg}
+
+\subsection{Descripción conceptual}\label{subsec:conceptual}
+La idea principal se puede comparar con ordenar un mazo de cartas por partes. Se \emph{divide} el texto en dos mitades, cada mitad en dos, y así hasta tener trozos pequeños. Se calcula directamente la BWT de cada trozo. Luego se \emph{fusionan} de a pares las BWT de trozos vecinos, subiendo por el árbol de la Figura~\ref{fig:arbol} hasta tener la BWT del texto completo. Cada trozo se identifica por un intervalo $[i,j]$: se encarga de los sufijos que empiezan en las posiciones $i,\dots,j$.
+
+Las dos mitades de cada nodo son independientes, así que se calculan al mismo tiempo. Esto es \emph{paralelismo de tareas}: el programa declara ``tareas'' (trozos de trabajo) y el sistema las reparte entre las hebras libres. Pero si solo se paralelizan las mitades, las fusiones de los niveles altos siguen siendo largas. Por eso el artículo también paraleliza la fusión (Sección~\ref{subsec:detallada}).
+
+\begin{figure}[t]
+\centering
+\fitcol{\begin{tikzpicture}
+\node[nodo, minimum width=2.8cm] (raiz) at (3.3,4.4) {\textbf{[0,7]}\\ texto: \texttt{bananas\$}\\ BWT: \texttt{sbnn\$aaa}};
+\node[nodo, minimum width=2.4cm] (izq) at (1.1,2.2) {\textbf{[0,3]}\\ texto: \texttt{bana}\\ BWT: \texttt{bn\$a}};
+\node[nodo, minimum width=2.4cm] (der) at (5.5,2.2) {\textbf{[4,7]}\\ texto: \texttt{nas\$}\\ BWT: \texttt{sn-a}};
+\node[hoja] (h1) at (0.0,0) {\textbf{[0,1]}\\ texto: \texttt{ba}\\ BWT: \texttt{b\$}};
+\node[hoja] (h2) at (2.2,0) {\textbf{[2,3]}\\ texto: \texttt{na}\\ BWT: \texttt{n-}};
+\node[hoja] (h3) at (4.4,0) {\textbf{[4,5]}\\ texto: \texttt{na}\\ BWT: \texttt{n-}};
+\node[hoja] (h4) at (6.6,0) {\textbf{[6,7]}\\ texto: \texttt{s\$}\\ BWT: \texttt{s-}};
+\draw[flecha,IEEEblue] (h1) -- (izq);
+\draw[flecha,IEEEblue] (h2) -- (izq);
+\draw[flecha,IEEEblue] (h3) -- (der);
+\draw[flecha,IEEEblue] (h4) -- (der);
+\draw[flecha,IEEEblue] (izq) -- (raiz);
+\draw[flecha,IEEEblue] (der) -- (raiz);
+\end{tikzpicture}}
+\caption{Divide y vencerás sobre \texttt{bananas\$}. Cada flecha hacia arriba es una fusión; las ramas hermanas se calculan en paralelo. El símbolo \texttt{-} marca la letra que precede al primer sufijo del trozo; solo la primera hoja usa \texttt{\$}, porque el texto empieza ahí (ver Sección~\ref{subsec:ejemplo}).}
+\label{fig:arbol}
+\end{figure}
+
+\subsection{Fundamentos teóricos}\label{subsec:fundamentos}
+
+\textbf{Sufijos, SA y BWT.} Sea $T$ un texto de $n+1$ letras $T[0],\dots,T[n]$, con $T[n]=\texttt{\$}$. El sufijo $T_i$ empieza en la posición $i$. Ordenar sufijos es colocarlos en orden alfabético, con \texttt{\$} menor que toda letra. El $SA$ lista las posiciones iniciales en ese orden: $SA[j]=i$ significa que $T_i$ es el $j$-ésimo sufijo (desde 0). La BWT escribe, para cada sufijo en el orden del SA, la letra que está justo antes de él:
+\begin{equation}
+T^{BWT}[j]=\begin{cases} T[SA[j]-1] & \text{si } SA[j]>0,\\ T[n] & \text{si } SA[j]=0.\end{cases}
+\label{eq:bwt}
+\end{equation}
+La BWT tiene las mismas letras que el texto, en otro orden que tiende a juntar letras iguales (por eso se comprime bien), y no pierde información \cite{burrows1994}. La Tabla~\ref{tab:sa} muestra el ejemplo: la BWT de \texttt{bananas\$} es \texttt{sbnn\$aaa}, donde ya se ven juntas las \texttt{n} y las \texttt{a}.
+
+\begin{table}[t]
+\caption{SA y BWT de $T=$ \texttt{bananas\$}}
+\label{tab:sa}
+\centering\footnotesize
+\fitcol{\begin{tabular}{rrll}
+\toprule
+$j$ & $SA[j]$ & Sufijo & BWT \\ \midrule
+0 & 7 & \texttt{\$} & \texttt{s} \\
+1 & 1 & \texttt{ananas\$} & \texttt{b} \\
+2 & 3 & \texttt{anas\$} & \texttt{n} \\
+3 & 5 & \texttt{as\$} & \texttt{n} \\
+4 & 0 & \texttt{bananas\$} & \texttt{\$} \\
+5 & 2 & \texttt{nanas\$} & \texttt{a} \\
+6 & 4 & \texttt{nas\$} & \texttt{a} \\
+7 & 6 & \texttt{s\$} & \texttt{a} \\ \bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{LF-mapping.} Permite moverse una letra hacia atrás en el texto usando solo la BWT: si el sufijo de rango $i$ (su lugar en el orden) empieza en la posición $k$, $LF(i)$ es el rango del sufijo que empieza en $k-1$. Con $L=T^{BWT}$,
+\begin{equation}
+LF(i)=C(L[i])+\mathrm{rank}_{L[i]}(L,i+1)-1,
+\label{eq:lf}
+\end{equation}
+donde $C(c)$ es cuántas letras de $T$ son menores que $c$, y $\mathrm{rank}_c(B,k)$ es cuántas veces aparece $c$ en las primeras $k$ posiciones de $B$. Ejemplo con la Tabla~\ref{tab:sa}: $L[1]=\texttt{b}$, $C(\texttt{b})=4$ (un \texttt{\$} y tres \texttt{a}) y $\mathrm{rank}_{\texttt{b}}(L,2)=1$, así que $LF(1)=4$. En efecto, el sufijo de rango 1 es \texttt{ananas\$} (posición 1), y el que parte una letra antes, \texttt{bananas\$} (posición 0), tiene rango 4.
+
+\textbf{Tres piezas auxiliares} (solo su idea; detalles en \cite{hayashi2013}):
+\begin{itemize}
+\item \emph{SA muestreado:} cada trozo guarda uno de cada $s$ valores del SA, más un arreglo de bits \texttt{mark} que dice cuáles. Los demás se recuperan aplicando LF. Así se ahorra memoria.
+\item \emph{Wavelet matrix} \cite{claude2012}: estructura compacta que calcula $\mathrm{rank}$ rápido, en tiempo $O(\log\sigma)$, con $\sigma$ el número de letras distintas.
+\item \emph{Muestra de cobertura de diferencias (DCS)} \cite{karkkainen2006}: un conjunto pequeño de posiciones cuyos sufijos se ordenan de antemano, de modo que comparar dos sufijos nunca obliga a mirar más de $v$ letras.
+\end{itemize}
+
+\textbf{Costo.} La \emph{ruta crítica} es la cadena más larga de pasos que dependen unos de otros: el tiempo que tomaría el algoritmo con infinitos núcleos. BWT-IS, al ser secuencial, tarda $O(n)$. El artículo muestra que su algoritmo paralelo tiene ruta crítica $O(\log\sigma\log^5 n)$ y memoria $O(n\log\log n)$ bits \cite{hayashi2013}. (Nuestra implementaci��n es did��ctica y usa $O(n)$ enteros por arreglo, al omitir SA muestreado y wavelet matrix.)
+
+\subsection{Descripción detallada}\label{subsec:detallada}
+
+\textbf{Hojas.} Cuando un trozo es corto, se ordenan directamente sus sufijos y de ahí salen su BWT, su SA muestreado y sus marcas. La letra que precede al primer sufijo del trozo pertenece al trozo vecino; se deja como \texttt{-} y se completa al fusionar (solo la primera hoja del texto usa \texttt{\$}, por la Ec.~\eqref{eq:bwt}).
+
+\textbf{Fusión con el arreglo gap.} Fusionar es intercalar dos BWT, como se mezclan dos mazos ordenados. El orden lo da el arreglo \texttt{gap} \cite{gagie2012}. Sean $T_L$ el trozo izquierdo, de largo $m_L$, y $T_R$ el derecho. \texttt{gap} tiene $m_L+1$ celdas: $\texttt{gap}[k]$ es cuántos sufijos de $T_R$ quedan justo antes del $k$-ésimo sufijo de $T_L$ (desde 0). Con él, la salida es: $\texttt{gap}[0]$ elementos de $\mathrm{BWT}_R$, luego $\mathrm{BWT}_L[0]$, luego $\texttt{gap}[1]$ elementos de $\mathrm{BWT}_R$, luego $\mathrm{BWT}_L[1]$, y así hasta el final. El \texttt{-} del primer sufijo de $T_R$ se reemplaza por la última letra de $T_L$, que es la que realmente lo precede.
+
+Para calcular \texttt{gap} sin el SA completo, se ubican los sufijos de $T_R$ de derecha a izquierda. El último se ubica con una búsqueda binaria entre los sufijos de $T_L$. Cada sufijo anterior se ubica a partir del siguiente: si el sufijo $s$ de $T_R$ tiene $k$ sufijos de $T_L$ menores, el sufijo $c\cdot s$ (con $c$ la letra que lo precede) tiene
+\begin{equation}
+k'=C_L(c)+\mathrm{rank}_c(\mathrm{BWT}_L,k)+b,
+\label{eq:merge}
+\end{equation}
+donde $C_L(c)$ cuenta las letras de $T_L$ menores que $c$ (el \texttt{-} nunca se cuenta). El término $b$ vale 1 solo cuando $c$ es la última letra de $T_L$ y el primer sufijo de $T_R$ es menor que $s$: el último sufijo de $T_L$ continúa dentro de $T_R$, así que se compara aparte (se aprecia en la iteración 3 del Paso~4 del ejemplo, Sección~\ref{subsec:ejemplo}). Esta es la fórmula del Teorema~1 de \cite{hayashi2013}, escrita con $k$ en lugar del índice del artículo.
+
+\textbf{Fusión paralela.} Para reducir la ruta crítica, la fusión también se reparte en tres etapas (se ilustran con el ejemplo en la Figura~\ref{fig:p6}):
+\begin{enumerate}
+\item \textbf{Construir \texttt{gap}:} se parte $T_R$ en bloques. Cada hebra ubica el último sufijo de su bloque con una búsqueda binaria y extiende hacia la izquierda con la Ec.~\eqref{eq:merge}.
+\item \textbf{Suma prefija:} lista donde cada celda es la suma de las anteriores, $P[k]=\texttt{gap}[0]+\dots+\texttt{gap}[k-1]$. Dice cuántos elementos de $\mathrm{BWT}_R$ van antes del grupo $k$.
+\item \textbf{Escritura:} se parte $\mathrm{BWT}_L$ en bloques. La hebra que parte en el índice $a$ lee $\mathrm{BWT}_R$ desde $P[a]$ y escribe en la salida desde la posición $a+P[a]$, sin pisar a las demás.
+\end{enumerate}
+
+\subsection{Ejemplo ilustrativo paso a paso}\label{subsec:ejemplo}
+Sea $T=\texttt{bananas\$}$, con posiciones b(0) a(1) n(2) a(3) n(4) a(5) s(6) \$(7). Los sufijos son siempre completos, hasta el \texttt{\$}. El ejemplo recorre el árbol de la Figura~\ref{fig:arbol} de abajo hacia arriba: los Pasos~1 y~2 construyen la BWT de los trozos $[0,3]$ y $[4,7]$; los Pasos~3 a~5 detallan la fusión final de esos dos trozos, que entrega la BWT del texto completo; y el Paso~6 repite esa fusión con dos hebras. En las figuras de los Pasos~2 a~6, el naranja corresponde al trozo izquierdo, el azul al derecho y el borde rojo a una letra pendiente (\texttt{-}) que ya fue completada.
+
+\textbf{Paso 1: ordenar los sufijos de cada hoja.} Se parte en cuatro hojas de dos posiciones. Dentro de cada hoja se ordenan sus sufijos y se anota la letra que precede a cada uno (Figura~\ref{fig:p1}). Por ejemplo, en la hoja $[2,3]$ el orden es 3, 2; la BWT es \texttt{n-}, porque la letra anterior al sufijo 2 está fuera del trozo. En la primera hoja, la letra anterior al sufijo 0 es \texttt{\$}, por definición.
+
+\begin{figure}[!ht]
+\centering
+\fitcol{\begin{tikzpicture}[cc/.style={draw=black!70, minimum width=0.7cm, minimum height=0.6cm, inner sep=0pt, font=\small\ttfamily}]
+\foreach \i/\ch/\f in {0/b/blue!20,1/a/blue!20,2/n/green!20,3/a/green!20,4/n/orange!25,5/a/orange!25,6/s/purple!20,7/{\$}/purple!20}{
+  \node[cc,fill=\f] (c\i) at (1.0*\i,2) {\ch};
+  \node[font=\tiny] at (1.0*\i,2.5) {\i};
+}
+\node[hoja,fill=blue!20,minimum width=1.8cm] (h1) at (0.5,0) {\textbf{[0,1]}\\ orden: \texttt{1, 0}\\ BWT: \texttt{b\$}};
+\node[hoja,fill=green!20,minimum width=1.8cm] (h2) at (2.5,0) {\textbf{[2,3]}\\ orden: \texttt{3, 2}\\ BWT: \texttt{n-}};
+\node[hoja,fill=orange!25,minimum width=1.8cm] (h3) at (4.5,0) {\textbf{[4,5]}\\ orden: \texttt{5, 4}\\ BWT: \texttt{n-}};
+\node[hoja,fill=purple!20,minimum width=1.8cm] (h4) at (6.5,0) {\textbf{[6,7]}\\ orden: \texttt{7, 6}\\ BWT: \texttt{s-}};
+\draw[flecha,thin] ($(c0.south)!0.5!(c1.south)$) -- (h1.north);
+\draw[flecha,thin] ($(c2.south)!0.5!(c3.south)$) -- (h2.north);
+\draw[flecha,thin] ($(c4.south)!0.5!(c5.south)$) -- (h3.north);
+\draw[flecha,thin] ($(c6.south)!0.5!(c7.south)$) -- (h4.north);
+\end{tikzpicture}}
+\caption{Paso 1. Los números sobre el texto son posiciones; ``orden'' son las posiciones de inicio de los sufijos de la hoja, ordenados alfabéticamente. Los colores solo distinguen las hojas.}
+\label{fig:p1}
+\end{figure}
+
+\textbf{Paso 2: fusionar las hojas de a pares.} Fusionar dos hojas es mezclar sus dos listas ordenadas, como se mezclan dos mazos de cartas ya ordenados: en cada turno pasa primero el sufijo menor. La Figura~\ref{fig:p2} muestra las dos fusiones del primer nivel. Resultan $\mathrm{BWT}_{[0,3]}=\texttt{bn\$a}$ (sufijos 1, 3, 0, 2) y $\mathrm{BWT}_{[4,7]}=\texttt{sn-a}$ (sufijos 7, 5, 4, 6). Al fusionar, el sufijo que empieza en la primera posición de la hoja derecha tenía su letra pendiente (\texttt{-}); ahora se completa con la última letra de la hoja izquierda (borde rojo). El algoritmo real no compara todos los sufijos de esta manera, sino que usa el arreglo \texttt{gap}, como se detalla en los Pasos~3 a~5 para la fusión final.
+
+\begin{figure}[!ht]
+\centering
+\fitcol{\begin{tikzpicture}
+% ---------- (a) Fusion de [0,1] con [2,3] ----------
+\node[font=\scriptsize\bfseries] at (0.25,1.2) {(a) Hoja $[0,1]$};
+\node[font=\scriptsize\bfseries] at (3.15,1.2) {Hoja $[2,3]$};
+\node[font=\scriptsize\bfseries] at (6.65,1.2) {Fusión $[0,3]$};
+\node[sufL] (a1) at (0,0.5) {ananas\$ (1)};   \node[ltL] (a1l) at (1.2,0.5) {b};
+\node[sufR] (a3) at (2.9,-0.1) {anas\$ (3)};  \node[ltR] (a3l) at (4.1,-0.1) {n};
+\node[sufL] (a0) at (0,-0.7) {bananas\$ (0)}; \node[ltL] (a0l) at (1.2,-0.7) {\$};
+\node[sufR] (a2) at (2.9,-1.3) {nanas\$ (2)}; \node[ltR] (a2l) at (4.1,-1.3) {-};
+\node[sufL] (x1) at (6.4,0.5) {ananas\$ (1)};  \node[ltL] (x1l) at (7.6,0.5) {b};
+\node[sufR] (x2) at (6.4,-0.1) {anas\$ (3)};   \node[ltR] (x2l) at (7.6,-0.1) {n};
+\node[sufL] (x3) at (6.4,-0.7) {bananas\$ (0)}; \node[ltL] (x3l) at (7.6,-0.7) {\$};
+\node[sufR] (x4) at (6.4,-1.3) {nanas\$ (2)};  \node[ltRU] (x4l) at (7.6,-1.3) {a};
+\draw[flecha,colL] (a1l.east) -- (x1.west);
+\draw[flecha,colR] (a3l.east) -- (x2.west);
+\draw[flecha,colL] (a0l.east) -- (x3.west);
+\draw[flecha,colR] (a2l.east) -- (x4.west);
+\node[font=\scriptsize] at (6.65,-1.95) {$\mathrm{BWT}_{[0,3]}=$ \texttt{bn\$a}};
+% ---------- (b) Fusion de [4,5] con [6,7] ----------
+\begin{scope}[yshift=-3.6cm]
+\node[font=\scriptsize\bfseries] at (0.25,1.2) {(b) Hoja $[4,5]$};
+\node[font=\scriptsize\bfseries] at (3.15,1.2) {Hoja $[6,7]$};
+\node[font=\scriptsize\bfseries] at (6.65,1.2) {Fusión $[4,7]$};
+\node[sufR] (b7) at (2.9,0.5) {\$ (7)};        \node[ltR] (b7l) at (4.1,0.5) {s};
+\node[sufL] (b5) at (0,-0.1) {as\$ (5)};       \node[ltL] (b5l) at (1.2,-0.1) {n};
+\node[sufL] (b4) at (0,-0.7) {nas\$ (4)};      \node[ltL] (b4l) at (1.2,-0.7) {-};
+\node[sufR] (b6) at (2.9,-1.3) {s\$ (6)};      \node[ltR] (b6l) at (4.1,-1.3) {-};
+\node[sufR] (y1) at (6.4,0.5) {\$ (7)};        \node[ltR] (y1l) at (7.6,0.5) {s};
+\node[sufL] (y2) at (6.4,-0.1) {as\$ (5)};     \node[ltL] (y2l) at (7.6,-0.1) {n};
+\node[sufL] (y3) at (6.4,-0.7) {nas\$ (4)};    \node[ltL] (y3l) at (7.6,-0.7) {-};
+\node[sufR] (y4) at (6.4,-1.3) {s\$ (6)};      \node[ltRU] (y4l) at (7.6,-1.3) {a};
+\draw[flecha,colR] (b7l.east) -- (y1.west);
+\draw[flecha,colL] (b5l.east) -- (y2.west);
+\draw[flecha,colL] (b4l.east) -- (y3.west);
+\draw[flecha,colR] (b6l.east) -- (y4.west);
+\node[font=\scriptsize] at (6.65,-1.95) {$\mathrm{BWT}_{[4,7]}=$ \texttt{sn-a}};
+\end{scope}
+\end{tikzpicture}}
+\caption{Paso 2. Cada fusión mezcla dos hojas ya ordenadas comparando sus sufijos completos. Cada fila muestra el sufijo (con su posición) y la letra que lo precede. Leída de arriba hacia abajo, la columna de letras del resultado es la BWT. Naranja: hoja izquierda; azul: hoja derecha. El \texttt{-} del sufijo que empieza en la primera posición de la hoja derecha (2 en (a), 6 en (b)) se completa con \texttt{a}, la última letra de la hoja izquierda (borde rojo).}
+\label{fig:p2}
+\end{figure}
+
+\textbf{Paso 3: preparar la fusión final.} Desde aquí llamamos $T_L=\texttt{bana}$ al trozo $[0,3]$ y $T_R=\texttt{nas\$}$ al trozo $[4,7]$, con $\mathrm{BWT}_L=\texttt{bn\$a}$ y $\mathrm{BWT}_R=\texttt{sn-a}$ (Paso~2). Se necesita el orden de los sufijos de $T_L$, su $\mathrm{BWT}_L$ y los valores $C_L$ sobre las letras \texttt{bana} (Figura~\ref{fig:p3}).
+
+\begin{figure}[!ht]
+\centering
+\fitcol{\begin{tikzpicture}
+\node[font=\scriptsize] at (0,0.6) {$k$};
+\node[font=\scriptsize] at (1.7,0.6) {sufijo de $T_L$ (posición)};
+\node[font=\scriptsize] at (3.6,0.6) {$\mathrm{BWT}_L$};
+\foreach \k/\s/\b in {0/{ananas\$ (1)}/b, 1/{anas\$ (3)}/n, 2/{bananas\$ (0)}/{\$}, 3/{nanas\$ (2)}/a}{
+  \node[celdaL,minimum width=0.6cm] at (0,-0.6*\k) {\k};
+  \node[celdaL,minimum width=2.7cm,font=\scriptsize\ttfamily] at (1.7,-0.6*\k) {\s};
+  \node[celdaL,minimum width=0.7cm] at (3.6,-0.6*\k) {\b};
+}
+\node[nodo,text width=3.2cm,align=left] at (6.7,-0.9) {$C_L(\texttt{a})=0$\\ $C_L(\texttt{b})=2$\\ $C_L(\texttt{n})=3$\\ $C_L(\texttt{s})=4$\\[3pt] a ubicar (de $T_R$):\\ \texttt{\$}, \texttt{s\$}, \texttt{as\$}, \texttt{nas\$}};
+\end{tikzpicture}}
+\caption{Paso 3. Datos de $T_L$ necesarios para la Ec.~\eqref{eq:merge}.}
+\label{fig:p3}
+\end{figure}
+
+\textbf{Paso 4: construir \texttt{gap}.} Se ubican los sufijos de $T_R$ de derecha a izquierda, en cuatro iteraciones (Tabla~\ref{tab:pasos}). En cada una, $k$ es cuántos sufijos de $T_L$ son menores que el sufijo ubicado, y se suma 1 a $\texttt{gap}[k]$. La primera iteración usa búsqueda binaria; las demás parten de la anterior con la Ec.~\eqref{eq:merge}. En la iteración 3 aparece el caso especial: la letra \texttt{a} es la última de $T_L$, y como \texttt{nas\$} $<$ \texttt{s\$}, el último sufijo de $T_L$ (\texttt{anas\$}) también queda antes, y se suma $b=1$. La Figura~\ref{fig:p4} muestra el orden global resultante: los sufijos de $T_R$ (azul) quedan entre los de $T_L$ (naranja), y $\texttt{gap}[k]$ cuenta cuántos hay justo antes del $k$-ésimo sufijo naranja. El resultado es $\texttt{gap}=[1,0,1,0,2]$.
+
+\begin{table}[!ht]
+\caption{Construcción de \texttt{gap} iteración por iteración (Paso~4). En cada fila, $k=C_L(c)+\mathrm{rank}_c+b$, con $\mathrm{rank}_c=\mathrm{rank}_c(\mathrm{BWT}_L,k_{\mathrm{prev}})$ y $\mathrm{BWT}_L=\texttt{bn\$a}$.}
+\label{tab:pasos}
+\centering\footnotesize
+\fitcol{\begin{tabular}{@{}c l c c c c c c@{}}
+\toprule
+\textbf{Iter.} & \textbf{Sufijo} & $c$ & $k_{\mathrm{prev}}$ & $C_L(c)$ & $\mathrm{rank}_c$ & $b$ & $k$ \\ \midrule
+1 & \texttt{\$} (7) & \multicolumn{5}{c}{búsqueda binaria} & 0 \\
+2 & \texttt{s\$} (6) & \texttt{s} & 0 & 4 & 0 & 0 & 4 \\
+3 & \texttt{as\$} (5) & \texttt{a} & 4 & 0 & 1 & 1 & 2 \\
+4 & \texttt{nas\$} (4) & \texttt{n} & 2 & 3 & 1 & 0 & 4 \\ \bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[!ht]
+\centering
+\fitcol{\begin{tikzpicture}
+% cadena de calculo (orden de ubicacion)
+\node[font=\scriptsize,anchor=west] at (-1.5,2.4) {Orden en que se ubican (derecha a izquierda en $T_R$):};
+\node[sufR,minimum width=1.1cm] (c1) at (-0.4,1.75) {1: \$};
+\node[sufR,minimum width=1.1cm] (c2) at (1.2,1.75) {2: s\$};
+\node[sufR,minimum width=1.1cm] (c3) at (2.8,1.75) {3: as\$};
+\node[sufR,minimum width=1.1cm] (c4) at (4.4,1.75) {4: nas\$};
+\draw[flecha,colR] (c1) -- (c2);
+\draw[flecha,colR] (c2) -- (c3);
+\draw[flecha,colR] (c3) -- (c4);
+% encabezados
+\node[font=\tiny] at (-1.45,0.6) {iter.};
+\node[font=\scriptsize\bfseries] at (0,0.6) {orden global};
+\node[font=\scriptsize\bfseries,anchor=west] at (1.3,0.6) {\texttt{gap}};
+% orden global de los ocho sufijos
+\node[sufR] (f1) at (0,0) {\$ (7)};
+\node[sufL] (f2) at (0,-0.55) {ananas\$ (1)};
+\node[sufL] (f3) at (0,-1.1) {anas\$ (3)};
+\node[sufR] (f4) at (0,-1.65) {as\$ (5)};
+\node[sufL] (f5) at (0,-2.2) {bananas\$ (0)};
+\node[sufL] (f6) at (0,-2.75) {nanas\$ (2)};
+\node[sufR] (f7) at (0,-3.3) {nas\$ (4)};
+\node[sufR] (f8) at (0,-3.85) {s\$ (6)};
+% insignias con la iteracion en que se ubico cada sufijo azul
+\foreach \ya/\nn in {0/1,-1.65/3,-3.3/4,-3.85/2}{
+  \node[circle,draw=colR,fill=colR!25,inner sep=1pt,font=\scriptsize] at (-1.45,\ya) {\nn};
+}
+% valores de gap
+\draw[|-|,thick,colR] (1.15,0.2) -- (1.15,-0.2);
+\node[font=\scriptsize,anchor=west] at (1.35,0) {$\texttt{gap}[0]=1$};
+\draw[dashed,gray] (1.05,-0.825) -- (1.25,-0.825);
+\node[font=\scriptsize,anchor=west,text=gray] at (1.35,-0.825) {$\texttt{gap}[1]=0$};
+\draw[|-|,thick,colR] (1.15,-1.45) -- (1.15,-1.85);
+\node[font=\scriptsize,anchor=west] at (1.35,-1.65) {$\texttt{gap}[2]=1$};
+\draw[dashed,gray] (1.05,-2.475) -- (1.25,-2.475);
+\node[font=\scriptsize,anchor=west,text=gray] at (1.35,-2.475) {$\texttt{gap}[3]=0$};
+\draw[|-|,thick,colR] (1.15,-3.1) -- (1.15,-4.05);
+\node[font=\scriptsize,anchor=west] at (1.35,-3.575) {$\texttt{gap}[4]=2$};
+\node[font=\small] at (0.9,-4.6) {$\texttt{gap}=[1,0,1,0,2]$};
+\end{tikzpicture}}
+\caption{Paso 4. Orden global de los ocho sufijos. Naranja: sufijos de $T_L$; azul: sufijos de $T_R$, con el número de la iteración (Tabla~\ref{tab:pasos}) en que se ubicó cada uno. $\texttt{gap}[k]$ cuenta los sufijos azules que quedan justo antes del $k$-ésimo sufijo naranja (y $\texttt{gap}[4]$, los que quedan después del último).}
+\label{fig:p4}
+\end{figure}
+
+\textbf{Paso 5: fusión secuencial.} Según \texttt{gap}: 1  elemento de $\mathrm{BWT}_R$, luego $\mathrm{BWT}_L[0]$ y $\mathrm{BWT}_L[1]$, luego 1 de $\mathrm{BWT}_R$, luego $\mathrm{BWT}_L[2]$ y $\mathrm{BWT}_L[3]$, y al final los 2 elementos que quedan de $\mathrm{BWT}_R$. Antes de escribir, el \texttt{-} de $\mathrm{BWT}_R$ (sufijo 4) se reemplaza por \texttt{a}, la última letra de $T_L$ (pos.~3). De esta manera $\mathrm{BWT}_R$ queda \texttt{snaa}. La salida (Figura~\ref{fig:p5}) es
+\[
+\mathrm{BWT}_{[0,7]}=\texttt{sbnn\$aaa}.
+\]
+\emph{Comprobación:} es exactamente la BWT de la Tabla~\ref{tab:sa}, obtenida ordenando directamente los ocho sufijos (orden de posiciones 7, 1, 3, 5, 0, 2, 4, 6).
+
+\begin{figure}[!ht]
+\centering
+\fitcol{\begin{tikzpicture}
+\node[font=\small] at (3.0,3.9) {\texttt{gap}$=[1,0,1,0,2]\;\Rightarrow\;$ leer: R\,L\,L\,R\,L\,L\,R\,R};
+\node[font=\scriptsize] at (1.2,2.85) {$\mathrm{BWT}_R$};
+\node[font=\scriptsize] at (4.6,2.85) {$\mathrm{BWT}_L$};
+\node[celdaR] (r0) at (0.0,2.2) {s};
+\node[celdaR] (r1) at (0.8,2.2) {n};
+\node[celdaU] (r2) at (1.6,2.2) {-};
+\node[celdaR] (r3) at (2.4,2.2) {a};
+\node[celdaL] (l0) at (3.4,2.2) {b};
+\node[celdaL] (l1) at (4.2,2.2) {n};
+\node[celdaL] (l2) at (5.0,2.2) {\$};
+\node[celdaL] (l3) at (5.8,2.2) {a};
+\node[celdaR] (m0) at (0.0,0) {s};
+\node[celdaL] (m1) at (0.8,0) {b};
+\node[celdaL] (m2) at (1.6,0) {n};
+\node[celdaR] (m3) at (2.4,0) {n};
+\node[celdaL] (m4) at (3.2,0) {\$};
+\node[celdaL] (m5) at (4.0,0) {a};
+\node[celdaU,fill=colR!25] (m6) at (4.8,0) {a};
+\node[celdaR] (m7) at (5.6,0) {a};
+\node[font=\scriptsize] at (2.8,-0.75) {Resultado: BWT de $[0,7]$};
+\foreach \a/\b in {r0/m0,r1/m3,r2/m6,r3/m7}{\draw[flecha,colR] (\a.south) -- (\b.north);}
+\foreach \a/\b in {l0/m1,l1/m2,l2/m4,l3/m5}{\draw[flecha,colL] (\a.south) -- (\b.north);}
+\end{tikzpicture}}
+\caption{Paso 5. Fusión de $\mathrm{BWT}_R$ (azul) y $\mathrm{BWT}_L$ (naranja) guiada por \texttt{gap}. El \texttt{-} de borde rojo se completa con \texttt{a}.}
+\label{fig:p5}
+\end{figure}
+
+\textbf{Paso 6: versión paralela con dos hebras.} Se repite la fusión final repartiendo el trabajo entre la hebra 1 y la hebra 2, en las tres etapas de la Sección~\ref{subsec:detallada} (Figura~\ref{fig:p6}).
+
+\emph{Etapa 1: construir \texttt{gap}.} Se parte $T_R=\texttt{nas\$}$ en dos bloques: \texttt{na} (sufijos 4 y 5) para la hebra 1 y \texttt{s\$} (sufijos 6 y 7) para la hebra 2. Cada hebra ubica el último sufijo de su bloque con una búsqueda binaria y luego extiende hacia la izquierda. La hebra 1 ubica \texttt{as\$} ($k=2$) y luego \texttt{nas\$} ($k=4$); la hebra 2 ubica \texttt{\$} ($k=0$) y luego \texttt{s\$} ($k=4$). Ambas suman en $\texttt{gap}[4]$, y el resultado es el mismo $\texttt{gap}=[1,0,1,0,2]$ del Paso~4.
+
+\emph{Etapa 2: suma prefija.} $P=[0,1,1,2,2]$.
+
+\emph{Etapa 3: escribir en paralelo.} Se parte $\mathrm{BWT}_L$ en dos bloques. La hebra 1 (índices 0 y 1) lee $\mathrm{BWT}_R$ desde $P[0]=0$ y escribe desde la posición $0+0=0$; así produce \texttt{sbn}. La hebra 2 (índices 2 y 3, más los elementos que sobran al final) lee $\mathrm{BWT}_R$ desde $P[2]=1$ y escribe desde $2+1=3$; así produce \texttt{n\$aaa}. Ambas escriben a la vez y obtienen \texttt{sbnn\$aaa}, igual que en el Paso~5.
+
+\begin{figure}[!ht]
+\centering
+\fitcol{\begin{tikzpicture}
+% ================= Etapa 1 =================
+\node[font=\scriptsize\bfseries,anchor=west] at (-0.4,0.75) {Etapa 1: construir \texttt{gap}};
+\node[font=\scriptsize,anchor=east] at (-0.45,-0.1) {$T_R$};
+\foreach \xa/\pz in {0/4,0.8/5,1.9/6,2.7/7}{\node[font=\tiny] at (\xa,0.3) {\pz};}
+\node[celdaR] at (0,-0.1) {n};
+\node[celdaR] at (0.8,-0.1) {a};
+\node[celdaR] at (1.9,-0.1) {s};
+\node[celdaR] at (2.7,-0.1) {\$};
+\draw[h1c,very thick] (-0.35,-0.55) -- (1.15,-0.55);
+\draw[h2c,very thick] (1.55,-0.55) -- (3.05,-0.55);
+\node[font=\scriptsize,text=h1c] at (0.4,-0.8) {Hebra 1};
+\node[font=\scriptsize,text=h2c] at (2.3,-0.8) {Hebra 2};
+\node[font=\scriptsize,anchor=west,align=left] at (3.5,-0.1) {\textcolor{h1c}{\textbf{H1}}: \texttt{as\$}$\to k{=}2$, \texttt{nas\$}$\to k{=}4$\\ \textcolor{h2c}{\textbf{H2}}: \texttt{\$}$\to k{=}0$, \texttt{s\$}$\to k{=}4$};
+\node[font=\scriptsize,anchor=east] at (-0.45,-1.75) {\texttt{gap}};
+\foreach \ka/\va in {0/1,1/0,2/1,3/0,4/2}{
+  \node[celda,fill=gray!15] at (0.8*\ka,-1.75) {\va};
+  \node[font=\tiny] at (0.8*\ka,-1.35) {\ka};
+}
+\node[draw=black!50,fill=h2c!60,minimum size=0.22cm,inner sep=0pt] at (0,-2.3) {};
+\node[draw=black!50,fill=h1c!60,minimum size=0.22cm,inner sep=0pt] at (1.6,-2.3) {};
+\node[draw=black!50,fill=h1c!60,minimum size=0.22cm,inner sep=0pt] at (3.05,-2.3) {};
+\node[draw=black!50,fill=h2c!60,minimum size=0.22cm,inner sep=0pt] at (3.35,-2.3) {};
+\node[font=\scriptsize,anchor=west,align=left] at (4.0,-1.9) {cada cuadrito es un sufijo\\ de $T_R$ ubicado por esa hebra;\\ en $\texttt{gap}[4]$ suman las dos};
+\draw[dashed,gray] (-0.9,-2.75) -- (7.9,-2.75);
+% ================= Etapa 2 =================
+\node[font=\scriptsize\bfseries,anchor=west] at (-0.4,-3.05) {Etapa 2: suma prefija};
+\node[font=\scriptsize,anchor=east] at (-0.45,-3.75) {$P$};
+\foreach \ka/\va/\ex in {0/0/{0},1/1/{1},2/1/{1+0},3/2/{1+0+1},4/2/{1+0+1+0}}{
+  \node[celda,fill=gray!15] at (0.8*\ka,-3.75) {\va};
+  \node[font=\tiny] at (0.8*\ka,-4.25) {\ex};
+}
+\node[font=\scriptsize,anchor=west,align=left] at (4.0,-3.9) {$P[k]=\texttt{gap}[0]+\dots+\texttt{gap}[k{-}1]$\\ cuántos elementos de $\mathrm{BWT}_R$\\ van antes del grupo $k$};
+\draw[dashed,gray] (-0.9,-4.65) -- (7.9,-4.65);
+% ================= Etapa 3 =================
+\node[font=\scriptsize\bfseries,anchor=west] at (-0.4,-4.95) {Etapa 3: escribir en paralelo (un bloque de $\mathrm{BWT}_L$ por hebra)};
+\node[font=\scriptsize] at (1.2,-5.3) {$\mathrm{BWT}_R$};
+\node[font=\scriptsize] at (4.6,-5.3) {$\mathrm{BWT}_L$};
+\foreach \xa/\ix in {0/0,0.8/1,1.6/2,2.4/3,3.4/0,4.2/1,5.0/2,5.8/3}{\node[font=\tiny] at (\xa,-5.65) {\ix};}
+\node[celdaR] (r0) at (0,-6.1) {s};
+\node[celdaR] (r1) at (0.8,-6.1) {n};
+\node[celdaU,fill=colR!25] (r2) at (1.6,-6.1) {a};
+\node[celdaR] (r3) at (2.4,-6.1) {a};
+\node[celdaL] (l0) at (3.4,-6.1) {b};
+\node[celdaL] (l1) at (4.2,-6.1) {n};
+\node[celdaL] (l2) at (5.0,-6.1) {\$};
+\node[celdaL] (l3) at (5.8,-6.1) {a};
+\draw[h1c,very thick] (3.05,-6.65) -- (4.55,-6.65);
+\draw[h2c,very thick] (4.65,-6.65) -- (6.15,-6.65);
+\node[font=\scriptsize,text=h1c] at (3.8,-6.9) {$a{=}0$};
+\node[font=\scriptsize,text=h2c] at (5.4,-6.9) {$a{=}2$};
+% salida
+\node[celdaR] (o0) at (0,-8.2) {s};
+\node[celdaL] (o1) at (0.8,-8.2) {b};
+\node[celdaL] (o2) at (1.6,-8.2) {n};
+\node[celdaR] (o3) at (2.4,-8.2) {n};
+\node[celdaL] (o4) at (3.2,-8.2) {\$};
+\node[celdaL] (o5) at (4.0,-8.2) {a};
+\node[celdaU,fill=colR!25] (o6) at (4.8,-8.2) {a};
+\node[celdaR] (o7) at (5.6,-8.2) {a};
+\foreach \xa/\ix in {0/0,0.8/1,1.6/2,2.4/3,3.2/4,4.0/5,4.8/6,5.6/7}{\node[font=\tiny] at (\xa,-8.65) {\ix};}
+\node[font=\scriptsize,anchor=east] at (-0.45,-8.2) {salida};
+\draw[flecha,h1c] (r0.south) -- (o0.north) node[midway,left,font=\tiny] {lee $R[0]$};
+\draw[flecha,h2c] (r1.south) -- (o3.north) node[midway,right,font=\tiny] {lee $R[1]$};
+\draw[h1c,very thick] (-0.35,-8.95) -- (2.0,-8.95);
+\draw[h2c,very thick] (2.05,-8.95) -- (5.95,-8.95);
+\node[font=\scriptsize,text=h1c,align=center,anchor=north,text width=2.4cm] at (0.8,-9.05) {Hebra 1 ($a{=}0$)\\ lee desde $R[0]$\\ escribe desde 0};
+\node[font=\scriptsize,text=h2c,align=center,anchor=north,text width=3.8cm] at (4.0,-9.05) {Hebra 2 ($a{=}2$)\\ lee desde $R[P[2]{=}1]$\\ escribe desde $2{+}1{=}3$};
+\end{tikzpicture}}
+\caption{Paso 6. Fusión paralela con dos hebras (verde: hebra 1, amarillo: hebra 2). Etapa 1: cada hebra ubica los sufijos de su bloque de $T_R$ (cada cuadrito bajo \texttt{gap} es un sufijo ubicado). Etapa 2: $P[k]$ suma las celdas anteriores de \texttt{gap}. Etapa 3: la hebra que parte en el índice $a$ de $\mathrm{BWT}_L$ lee $\mathrm{BWT}_R$ desde $P[a]$ y escribe desde $a+P[a]$. Azul: letras de $\mathrm{BWT}_R$, naranja: de $\mathrm{BWT}_L$, borde rojo: letra completada.}
+\label{fig:p6}
+\end{figure}
+
+%==========================================================
+% Referencias numeradas en el orden de su primera cita en el texto
+\begin{thebibliography}{99}
+
+\bibitem{manber1990}
+U. Manber and G. Myers, ``Suffix arrays: A new method for on-line string searches,'' in \textit{Proc. SODA}, 1990, pp. 319--327.
+
+\bibitem{hayashi2013}
+S. Hayashi and K. Taura, ``Parallel and memory-efficient Burrows-Wheeler transform,'' in \textit{Proc. IEEE Int. Conf. on Big Data}, 2013, pp. 43--50.
+
+\bibitem{ferragina2000}
+P. Ferragina and G. Manzini, ``Opportunistic data structures with applications,'' in \textit{Proc. FOCS}, 2000, pp. 390--398.
+
+\bibitem{burrows1994}
+M. Burrows and D. J. Wheeler, ``A block sorting lossless data compression algorithm,'' Digital Equipment Corporation, Tech. Rep. 124, 1994.
+
+\bibitem{okanohara2009}
+D. Okanohara and K. Sadakane, ``A linear-time Burrows-Wheeler transform using induced sorting,'' in \textit{Proc. SPIRE}, 2009, pp. 90--101.
+
+\bibitem{pizzachili}
+P. Ferragina and G. Navarro, ``Pizza\&Chili Corpus: Compressed indexes and their testbeds,'' Universidad de Chile / Universit{\`a} di Pisa. [En l{\'\i}nea]. Disponible: \url{https://pizzachili.dcc.uchile.cl/}
+
+\bibitem{claude2012}
+F. Claude and G. Navarro, ``The wavelet matrix,'' in \textit{Proc. SPIRE}, 2012, pp. 167--179.
+
+\bibitem{karkkainen2006}
+J. K{\"a}rkk{\"a}inen, P. Sanders, and S. Burkhardt, ``Linear work suffix array construction,'' \textit{J. ACM}, vol. 53, pp. 918--936, 2006.
+
+\bibitem{gagie2012}
+P. Ferragina, T. Gagie, and G. Manzini, ``Lightweight data indexing and compression in external memory,'' \textit{Algorithmica}, vol. 63, no. 3, pp. 707--730, 2012.
+
+\end{thebibliography}
+
+\end{document}

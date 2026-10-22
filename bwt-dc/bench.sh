@@ -11,7 +11,7 @@ NMAX=${2:-0}
 LEAF=${3:-32768}
 GRAIN=${4:-16384}
 REPS=${5:-5}
-P_LIST=${P_LIST:-"1 2 4 8"}
+P_LIST=${P_LIST:-"1 2 4 8 12"}
 
 cd "$(dirname "$0")"
 make bwt > /dev/null
