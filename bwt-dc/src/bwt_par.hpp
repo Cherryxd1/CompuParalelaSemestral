@@ -1,5 +1,5 @@
 #pragma once
-// BWT divide y vencerás, versión PARALELA con OpenMP tasks (T3).
+// BWT divide y vencerás, versión PARALELA con OpenMP tasks.
 // Comparte contexto, hojas y primitivas con la versión secuencial (bwt_common.hpp).
 #include "bwt_common.hpp"
 #ifdef _OPENMP
@@ -9,12 +9,12 @@
 namespace bwtdc {
 
 // Merge chunks [lo,mid) and [mid,hi) read from src; write result to dst.
-// Task-parallel version: taskloop stages (safe inside recursion tasks),
-// sequential exclusive prefix by design (negligible cost, avoids overengineering).
+// Task-parallel version: taskloop stages (safe inside recursion tasks) and a
+// sequential exclusive prefix over gap.
 inline void merge_par(Ctx& c, int lo, int mid, int hi, int src, int dst) {
     const auto& t = *c.tp;
     const int sigma = c.sigma;
-    const int grain = c.p.grain > 0 ? c.p.grain : 16384;
+    const int grain = c.p.grain;
     const int mL = mid - lo, mR = hi - mid;
     const int* saL = c.sa[src].data() + lo;
     const int* saR = c.sa[src].data() + mid;
@@ -25,11 +25,12 @@ inline void merge_par(Ctx& c, int lo, int mid, int hi, int src, int dst) {
 
     // (0) occ checkpoints of B_L: per-row counts in parallel, prefix sequential.
     const int rows = mL / kOccBlk + 1;
-    std::vector<int> occ(static_cast<std::size_t>(rows) * static_cast<std::size_t>(sigma), 0);
+    std::vector<int> occ_v(static_cast<std::size_t>(rows) * static_cast<std::size_t>(sigma), 0);
+    int* occ = occ_v.data();
     if (rows > 1) {
 #pragma omp taskgroup
         {
-#pragma omp taskloop grainsize(1) nogroup shared(occ)
+#pragma omp taskloop default(none) firstprivate(bL, occ, sigma) grainsize(std::max(1, grain / kOccBlk)) nogroup
             for (int r = 1; r < rows; ++r) {
                 int* row = &occ[static_cast<std::size_t>(r) * static_cast<std::size_t>(sigma)];
                 for (int i = (r - 1) * kOccBlk; i < r * kOccBlk; ++i)
@@ -53,9 +54,9 @@ inline void merge_par(Ctx& c, int lo, int mid, int hi, int src, int dst) {
     // (1) inverse SA of T_R, gap to zero.
 #pragma omp taskgroup
     {
-#pragma omp taskloop grainsize(1) nogroup
+#pragma omp taskloop default(none) firstprivate(inv, saR) grainsize(grain) nogroup
         for (int r = 0; r < mR; ++r) inv[saR[r]] = r;
-#pragma omp taskloop grainsize(1) nogroup
+#pragma omp taskloop default(none) firstprivate(gap) grainsize(grain) nogroup
         for (int i = 0; i <= mL; ++i) gap[i] = 0;
     }
 
@@ -65,7 +66,7 @@ inline void merge_par(Ctx& c, int lo, int mid, int hi, int src, int dst) {
     const int nb = (mR + grain - 1) / grain;
 #pragma omp taskgroup
     {
-#pragma omp taskloop grainsize(1) nogroup shared(occ, cl)
+#pragma omp taskloop default(none) shared(t, cl) firstprivate(mid, grain, hi, saL, mL, gap, lastL, inv, bL, occ, sigma) grainsize(1) nogroup
         for (int blk = 0; blk < nb; ++blk) {
             int js = mid + blk * grain;
             int je = js + grain < hi ? js + grain : hi;
@@ -76,14 +77,14 @@ inline void merge_par(Ctx& c, int lo, int mid, int hi, int src, int dst) {
                 int s = j--;
                 uint8_t ch = t[static_cast<std::size_t>(j)];
                 int bterm = (ch == lastL && inv[mid] < inv[s]) ? 1 : 0;
-                k = cl[ch] + rank_ch(bL, occ.data(), sigma, ch, k) + bterm;
+                k = cl[ch] + rank_ch(bL, occ, sigma, ch, k) + bterm;
 #pragma omp atomic update
                 gap[k]++;
             }
         }
     }
 
-    // Stage 2: SEQUENTIAL exclusive prefix (mandated; O(mL) is negligible).
+    // Stage 2: sequential exclusive prefix, O(mL).
     int run = 0;
     for (int i = 0; i <= mL; ++i) {
         int v = gap[i];
@@ -98,7 +99,7 @@ inline void merge_par(Ctx& c, int lo, int mid, int hi, int src, int dst) {
     const int nbL = (mL + grain - 1) / grain;
 #pragma omp taskgroup
     {
-#pragma omp taskloop grainsize(1) nogroup
+#pragma omp taskloop default(none) firstprivate(grain, mL, P, saO, bO, saR, bR, bL, saL, lastL, mR) grainsize(1) nogroup
         for (int blk = 0; blk < nbL; ++blk) {
             int a0 = blk * grain;
             int a1 = a0 + grain < mL ? a0 + grain : mL;
@@ -126,6 +127,14 @@ inline void build_par(Ctx& c, int lo, int hi, int dst) {
         leaf_seq(c, lo, hi, dst);
         return;
     }
+    // Use task_cutoff for parallel recursion; below this size, run sequentially to avoid task overhead
+    if (hi - lo <= c.p.task_cutoff) {
+        int mid = lo + (hi - lo) / 2;
+        build_par(c, lo, mid, 1 - dst);
+        build_par(c, mid, hi, 1 - dst);
+        merge_par(c, lo, mid, hi, 1 - dst, dst);
+        return;
+    }
     int mid = lo + (hi - lo) / 2;
 #pragma omp task shared(c) firstprivate(lo, mid, dst)
     build_par(c, lo, mid, 1 - dst);
@@ -144,6 +153,8 @@ inline int active_threads() {
 
 // Input: raw text WITHOUT sentinel. Output: BWT string with '$'.
 inline std::string bwt_dc_par(const std::string& raw, Params p = Params()) {
+    validate_params(p);
+    validate_length(raw.size() + 1);
     Encoded e = encode(raw);
     const int n = static_cast<int>(e.t.size());
     Ctx c;

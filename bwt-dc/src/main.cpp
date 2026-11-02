@@ -2,13 +2,18 @@
 //   bwt check                 -> validate naive + sequential D&C + par determinism
 //   bwt run dc SRC [nmax] [leaf] [grain]  -> one CSV line (sequential path)
 //   bwt run par SRC [nmax] [leaf] [grain] -> one CSV line (OpenMP path)
+//   bwt verify SRC [nmax]     -> check every algorithm output by inverse BWT
 //   bwt help                  -> print this help
 // SRC is a file path or gen:N[:sigma] (deterministic synthetic text, seed 12345).
+#include <algorithm>
 #include <chrono>
+#include <climits>
+#include <cstdint>
 #include <cstdio>
 #include <iostream>
 #include <random>
 #include <string>
+#include <vector>
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -25,6 +30,7 @@ int usage() {
                  "  bwt check                           validate naive + seq + par determinism\n"
                  "  bwt run dc SRC [nmax] [leaf] [grain] one CSV line, sequential path\n"
                  "  bwt run par SRC [nmax] [leaf] [grain] one CSV line, OpenMP path\n"
+                 "  bwt verify SRC [nmax]               invert dc and par outputs back to the input\n"
                  "  bwt help                            print this help\n";
     return 0;
 }
@@ -38,6 +44,136 @@ void set_threads(int n) {
 }
 
 bool check_par_determinism();
+
+// Inverse BWT through LF-mapping: an oracle that does not depend on any merge.
+// Alphabet order is the encoded one ('$' first, then ascending bytes).
+bool inverts_to(const std::string& bwt, const std::string& raw) {
+    const std::size_t n = bwt.size();
+    if (n != raw.size() + 1) return false;
+    auto key = [](char ch) { return ch == '$' ? 0 : static_cast<int>(static_cast<unsigned char>(ch)) + 1; };
+    std::vector<std::size_t> cnt(257, 0);
+    std::vector<std::uint32_t> rank(n);
+    for (std::size_t i = 0; i < n; ++i) rank[i] = static_cast<std::uint32_t>(cnt[static_cast<std::size_t>(key(bwt[i]))]++);
+    std::vector<std::size_t> start(257, 0);
+    for (std::size_t k = 1; k < 257; ++k) start[k] = start[k - 1] + cnt[k - 1];
+    if (cnt[0] != 1) return false;
+    std::size_t row = 0;
+    for (std::size_t k = n - 1; k-- > 0;) {
+        if (bwt[row] != raw[k]) return false;
+        const auto kk = static_cast<std::size_t>(key(bwt[row]));
+        row = start[kk] + rank[row];
+    }
+    return true;
+}
+
+std::string gen_text(std::mt19937_64& g, std::size_t n, unsigned sigma, int kind) {
+    const char* al = "ACGTNRYKMSWBDHV";
+    std::string t(n, 'A');
+    if (kind == 0) {
+        for (auto& ch : t) ch = al[g() % sigma];
+    } else if (kind == 1) {
+        const std::size_t plen = 1 + g() % 8;
+        std::string pat(plen, 'A');
+        for (auto& ch : pat) ch = al[g() % sigma];
+        for (std::size_t i = 0; i < n; ++i) t[i] = pat[i % plen];
+    } else {
+        for (std::size_t i = 0; i < n;) {
+            const char ch = al[g() % sigma];
+            const std::size_t run = 1 + g() % 200;
+            for (std::size_t j = 0; j < run && i < n; ++j, ++i) t[i] = ch;
+        }
+    }
+    return t;
+}
+
+bool check_property_vs_naive() {
+    // Random, periodic and run-heavy texts with random leaf/grain/task_cutoff, against bwt_naive.
+    std::mt19937_64 g(20261102);
+    set_threads(4);
+    int fails = 0;
+    constexpr int kCases = 4000;
+    for (int i = 0; i < kCases; ++i) {
+        const int kind = static_cast<int>(g() % 3);
+        // Periodic texts make every suffix comparison O(n): keep them short.
+        const std::size_t n = 1 + g() % (kind == 1 ? 400 : 3000);
+        const unsigned sigma = 1 + static_cast<unsigned>(g() % 15);
+        const std::string raw = gen_text(g, n, sigma, kind);
+        bwtdc::Params p;
+        p.leaf = 2 + static_cast<int>(g() % 999);
+        p.grain = 1 + static_cast<int>(g() % 512);
+        p.task_cutoff = p.leaf + static_cast<int>(g() % (4 * static_cast<unsigned>(p.leaf)));
+        const std::string want = bwtdc::bwt_naive(raw + "$");
+        const bool okd = bwtdc::bwt_dc_seq(raw, p) == want;
+        const bool okp = bwtdc::bwt_dc_par(raw, p) == want;
+        if (!okd || !okp) {
+            if (fails++ < 5)
+                std::cout << "property case " << i << " n=" << n << " sigma=" << sigma << " leaf=" << p.leaf << " grain=" << p.grain
+                          << " dc=" << okd << " par=" << okp << std::endl;
+        }
+    }
+    std::cout << "property " << kCases << " texts vs naive: failures=" << fails << " -> " << (fails == 0 ? "OK" : "FAIL") << std::endl;
+    return fails == 0;
+}
+
+bool check_inverse_oracle() {
+    bool ok = inverts_to("sbnn$aaa", "bananas") && !inverts_to("sbnn$aaa", "bananab") && !inverts_to("bsnn$aaa", "bananas");
+    std::cout << "inverse oracle self-test -> " << (ok ? "OK" : "FAIL") << std::endl;
+    std::mt19937_64 g(99);
+    bwtdc::Params p;
+    p.leaf = 2048;
+    p.grain = 1024;
+    p.task_cutoff = 16384;
+    set_threads(4);
+    int fails = 0;
+    for (int i = 0; i < 8; ++i) {
+        const std::size_t n = 100000 + g() % 400000;
+        const std::string raw = gen_text(g, n, 1 + static_cast<unsigned>(g() % 15), 2 * (i % 2));
+        const bool okd = inverts_to(bwtdc::bwt_dc_seq(raw, p), raw);
+        const bool okp = inverts_to(bwtdc::bwt_dc_par(raw, p), raw);
+        if (!okd || !okp) {
+            ++fails;
+            std::cout << "inverse n=" << n << " dc=" << okd << " par=" << okp << std::endl;
+        }
+    }
+    std::cout << "inverse oracle 8 texts of 100K-500K: failures=" << fails << " -> " << (fails == 0 ? "OK" : "FAIL") << std::endl;
+    return ok && fails == 0;
+}
+
+
+template <class E, class F>
+bool throws_as(F&& f) {
+    try {
+        f();
+    } catch (const E&) {
+        return true;
+    } catch (...) {
+    }
+    return false;
+}
+
+bool check_validation() {
+    bool ok = true;
+    auto expect = [&](const char* what, bool pass) {
+        std::cout << "validate " << what << " -> " << (pass ? "OK" : "FAIL") << "\n";
+        ok = ok && pass;
+    };
+    auto bad = [](int leaf, int grain, int cutoff) {
+        bwtdc::Params p;
+        p.leaf = leaf;
+        p.grain = grain;
+        p.task_cutoff = cutoff;
+        return p;
+    };
+    const std::string raw = "mississippi";
+    expect("leaf=0 seq", throws_as<std::invalid_argument>([&] { bwtdc::bwt_dc_seq(raw, bad(0, 8, 64)); }));
+    expect("leaf=0 par", throws_as<std::invalid_argument>([&] { bwtdc::bwt_dc_par(raw, bad(0, 8, 64)); }));
+    expect("grain=0 seq", throws_as<std::invalid_argument>([&] { bwtdc::bwt_dc_seq(raw, bad(2, 0, 64)); }));
+    expect("grain=0 par", throws_as<std::invalid_argument>([&] { bwtdc::bwt_dc_par(raw, bad(2, 0, 64)); }));
+    expect("task_cutoff<leaf par", throws_as<std::invalid_argument>([&] { bwtdc::bwt_dc_par(raw, bad(64, 8, 32)); }));
+    expect("n=INT_MAX", throws_as<std::length_error>([] { bwtdc::validate_length(static_cast<std::size_t>(INT_MAX)); }));
+    expect("n=INT_MAX-1 accepted", !throws_as<std::length_error>([] { bwtdc::validate_length(static_cast<std::size_t>(INT_MAX) - 1); }));
+    return ok;
+}
 
 bool check_oracles_dc() {
     bool ok = true;
@@ -110,32 +246,49 @@ int cmd_check() {
     }
     ok = check_oracles_dc() && ok;
     ok = check_edges_dc() && ok;
+    ok = check_validation() && ok;
+    ok = check_inverse_oracle() && ok;
+    ok = check_property_vs_naive() && ok;
     ok = check_par_determinism() && ok;
     std::cout << (ok ? "ALL OK\n" : "FAILURE\n");
     return ok ? 0 : 2;
 }
 
+std::string pseudo_text(std::size_t n, unsigned sigma, std::uint64_t seed) {
+    const char* al = "ACGTNRYKMSWBDHV";
+    std::mt19937_64 g(seed);
+    std::string t(n, 'A');
+    for (std::size_t i = 0; i < n; ++i) t[i] = al[g() % sigma];
+    return t;
+}
+
 bool check_par_determinism() {
-    // Same output from seq and par paths at 1 and 4 threads (bit-for-bit).
-    // Includes a repetitive input to hammer atomic gap cells and bterm paths.
-    bool ok = true;
+    // The sizes and cutoffs force many sibling merges to run concurrently; the
+    // sequential D&C output is the reference, compared for every thread count.
     bwtdc::Params p;
     p.leaf = 1024;
     p.grain = 512;
-    const std::string reps = std::string(8000, 'a') + std::string("bananas") + std::string(8000, 'a');
+    p.task_cutoff = 4096;
+    std::vector<int> threads = {1, 2, 4, 8, 12};
+#ifdef _OPENMP
+    threads.push_back(omp_get_num_procs());
+#endif
+    std::sort(threads.begin(), threads.end());
+    threads.erase(std::unique(threads.begin(), threads.end()), threads.end());
+
     const std::pair<std::string, std::string> cases[] = {
-        {"bananas", "bananas"},
-        {"mississippi", "mississippi"},
-        {reps, "repetitive-a"},
+        {pseudo_text(1500000, 4, 7), "dna-1.5M"},
+        {std::string(8000, 'a') + "bananas" + std::string(8000, 'a') + "ab", "repetitive-20K"},
     };
+    bool ok = true;
     for (const auto& [raw, tag] : cases) {
-        std::string want = bwtdc::bwt_dc_seq(raw, p);
-        for (int th : {1, 4}) {
+        const std::string want = bwtdc::bwt_dc_seq(raw, p);
+        for (int th : threads) {
             set_threads(th);
-            std::string got = bwtdc::bwt_dc_par(raw, p);
-            bool pass = got == want;
-            std::cout << "par th=" << th << " " << tag << " -> " << (pass ? "OK" : "FAIL") << "\n";
-            ok = ok && pass;
+            int bad = 0;
+            for (int rep = 0; rep < 3; ++rep) bad += bwtdc::bwt_dc_par(raw, p) != want;
+            std::cout << "par th=" << th << " " << tag << " mismatches=" << bad << "/3 -> " << (bad == 0 ? "OK" : "FAIL") << std::endl;
+            ok = ok && bad == 0;
         }
     }
     return ok;
@@ -179,6 +332,7 @@ int cmd_run_dc(int argc, char** argv) {
     bwtdc::Params p;
     if (argc > 5) p.leaf = std::atoi(argv[5]);
     if (argc > 6) p.grain = std::atoi(argv[6]);
+    p.task_cutoff = std::max(p.task_cutoff, p.leaf);
     std::string raw = load_src(spec, nmax);  // load excluded from timing
     auto t0 = std::chrono::steady_clock::now();
     volatile std::size_t sink = bwtdc::bwt_dc_seq(raw, p).size();
@@ -197,6 +351,7 @@ int cmd_run_par(int argc, char** argv) {
     bwtdc::Params p;
     if (argc > 5) p.leaf = std::atoi(argv[5]);
     if (argc > 6) p.grain = std::atoi(argv[6]);
+    p.task_cutoff = std::max(p.task_cutoff, p.leaf);
     std::string raw = load_src(spec, nmax);  // load excluded from timing
     auto t0 = std::chrono::steady_clock::now();
     volatile std::size_t sink = bwtdc::bwt_dc_par(raw, p).size();
@@ -207,12 +362,30 @@ int cmd_run_par(int argc, char** argv) {
     return 0;
 }
 
+int cmd_verify(int argc, char** argv) {
+    // bwt verify SRC [nmax]: each algorithm's output must invert back to the input.
+    if (argc < 3) return usage();
+    const std::size_t nmax = argc > 3 ? std::strtoull(argv[3], nullptr, 10) : 0;
+    const std::string raw = load_src(argv[2], nmax);
+    bwtdc::Params p;
+    bool ok = true;
+    const auto report = [&](const char* algo, const std::string& out) {
+        const bool pass = inverts_to(out, raw);
+        std::cout << "verify " << algo << " n=" << raw.size() << " -> " << (pass ? "OK" : "FAIL") << std::endl;
+        ok = ok && pass;
+    };
+    report("dc", bwtdc::bwt_dc_seq(raw, p));
+    report("par", bwtdc::bwt_dc_par(raw, p));
+    return ok ? 0 : 2;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     if (argc < 2) return usage();
     std::string mode = argv[1];
     if (mode == "check") return cmd_check();
+    if (mode == "verify") return cmd_verify(argc, argv);
     if (mode == "run" && argc > 2 && std::string(argv[2]) == "dc") return cmd_run_dc(argc, argv);
     if (mode == "run" && argc > 2 && std::string(argv[2]) == "par") return cmd_run_par(argc, argv);
     return usage();

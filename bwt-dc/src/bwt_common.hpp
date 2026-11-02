@@ -3,8 +3,10 @@
 // parámetros, codificación del alfabeto, comparación de sufijos, contexto,
 // hojas (leaf_seq) y primitivas de rank/búsqueda usadas por los merges.
 #include <algorithm>
+#include <climits>
 #include <cstdint>
 #include <numeric>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -14,9 +16,22 @@ constexpr int kSent = -1;     // pending char: predecessor outside the chunk
 constexpr int kOccBlk = 64;   // rank checkpoint every 64 positions
 
 struct Params {
-    int leaf = 32768;   // max chunk size solved directly (also task cutoff in T3)
-    int grain = 16384;  // block size of the parallel merge stages in T3
+    int leaf = 32768;         // max chunk size solved directly
+    int grain = 16384;        // block size of the parallel merge stages
+    int task_cutoff = 262144; // chunks up to this size recurse sequentially; must be >= leaf
 };
+
+// Rejects parameter values that would divide by zero or stall the recursion.
+inline void validate_params(const Params& p) {
+    if (p.leaf < 1) throw std::invalid_argument("Params::leaf must be >= 1");
+    if (p.grain < 1) throw std::invalid_argument("Params::grain must be >= 1");
+    if (p.task_cutoff < p.leaf) throw std::invalid_argument("Params::task_cutoff must be >= Params::leaf");
+}
+
+// Positions, gap cells and suffix indexes are int: n + 1 must fit.
+inline void validate_length(std::size_t n) {
+    if (n >= static_cast<std::size_t>(INT_MAX)) throw std::length_error("text too long: n must be < INT_MAX");
+}
 
 struct Encoded {
     std::vector<uint8_t> t;  // codes, t.back() == 0 ('$')

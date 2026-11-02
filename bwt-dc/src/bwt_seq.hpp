@@ -1,5 +1,5 @@
 #pragma once
-// BWT divide y vencerás, versión SECUENCIAL (T2). Un solo hilo; es la línea
+// BWT divide y vencerás, versión SECUENCIAL. Un solo hilo; es la línea
 // base para medir el speedup de la versión OpenMP (bwt_par.hpp).
 #include "bwt_common.hpp"
 
@@ -84,6 +84,8 @@ inline void build_seq(Ctx& c, int lo, int hi, int dst) {
 
 // Input: raw text WITHOUT sentinel. Output: BWT string with '$'.
 inline std::string bwt_dc_seq(const std::string& raw, Params p = Params()) {
+    validate_params(p);
+    validate_length(raw.size() + 1);
     Encoded e = encode(raw);
     const int n = static_cast<int>(e.t.size());
     Ctx c;
