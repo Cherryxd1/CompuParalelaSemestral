@@ -3,3 +3,9 @@
 # OS
 Thumbs.db
 .DS_Store
+.codegraph/
+bwt-dc/bwt
+bwt-dc/bwt_tsan
+bwt-dc/bwt_asan
+bwt-dc/bench_merge
+bwt-dc/asan_entrega2.log
