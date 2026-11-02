@@ -15,7 +15,6 @@ namespace bwtdc {
 inline void merge_par(Ctx& c, int lo, int mid, int hi, int src, int dst) {
     const auto& t = *c.tp;
     const int sigma = c.sigma;
-    const int grain = c.p.grain;
     MergeStages* const ms = c.ms;
     double lap = ms ? now_s() : 0;
     const auto stage = [&](double MergeStages::*slot) {
@@ -25,6 +24,13 @@ inline void merge_par(Ctx& c, int lo, int mid, int hi, int src, int dst) {
         lap = now;
     };
     const int mL = mid - lo, mR = hi - mid;
+#ifdef _OPENMP
+    const int team = omp_get_num_threads();
+#else
+    const int team = 1;
+#endif
+    const int grain = merge_grain(std::max(mL, mR), c.p.grain, team, c.p.blocks_per_thread);
+    if (ms) ms->blocks = std::max(merge_blocks(mL, grain), merge_blocks(mR, grain));
     const int* saL = c.sa[src].data() + lo;
     const int* saR = c.sa[src].data() + mid;
     const int* bL = c.b[src].data() + lo;

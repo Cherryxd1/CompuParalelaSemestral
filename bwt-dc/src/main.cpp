@@ -48,6 +48,32 @@ void set_threads(int n) {
 std::string pseudo_text(std::size_t n, unsigned sigma, std::uint64_t seed);
 bool check_par_determinism();
 
+bool check_merge_grain() {
+    // The number of blocks of every stage must stay below libgomp's serialization
+    // threshold (64 tasks per thread), so it is bounded by blocks_per_thread * team.
+    long long worst = 0, checked = 0;
+    bool ok = true;
+    for (int bpt : {1, 2, 8, 32})
+        for (int grain_min : {1, 512, 16384})
+            for (int team = 1; team <= 64; ++team)
+                for (long long span : {1000LL, 4096LL, 65536LL, 1000000LL, 5000000LL, 12500000LL, 25000000LL}) {
+                    const int g = bwtdc::merge_grain(static_cast<int>(span), grain_min, team, bpt);
+                    const long long blocks = bwtdc::merge_blocks(static_cast<int>(span), g);
+                    ++checked;
+                    worst = std::max(worst, blocks);
+                    if (g < grain_min || blocks > static_cast<long long>(bpt) * team) {
+                        if (ok)
+                            std::cout << "merge_grain span=" << span << " grain_min=" << grain_min << " team=" << team << " bpt=" << bpt
+                                      << " -> grain=" << g << " blocks=" << blocks << std::endl;
+                        ok = false;
+                    }
+                }
+    // Smaller than the minimum block size, the grain must not shrink below it.
+    ok = ok && bwtdc::merge_grain(1000, 16384, 64, 8) == 16384;
+    std::cout << "merge_grain " << checked << " cases, worst blocks=" << worst << " -> " << (ok ? "OK" : "FAIL") << std::endl;
+    return ok;
+}
+
 bool check_timings() {
     const std::string raw = pseudo_text(300000, 4, 3);
     bwtdc::Params p;
@@ -197,6 +223,11 @@ bool check_validation() {
     expect("leaf=0 par", throws_as<std::invalid_argument>([&] { bwtdc::bwt_dc_par(raw, bad(0, 8, 64)); }));
     expect("grain=0 seq", throws_as<std::invalid_argument>([&] { bwtdc::bwt_dc_seq(raw, bad(2, 0, 64)); }));
     expect("grain=0 par", throws_as<std::invalid_argument>([&] { bwtdc::bwt_dc_par(raw, bad(2, 0, 64)); }));
+    {
+        bwtdc::Params p = bad(2, 8, 64);
+        p.blocks_per_thread = 0;
+        expect("blocks_per_thread=0 par", throws_as<std::invalid_argument>([&] { bwtdc::bwt_dc_par(raw, p); }));
+    }
     expect("task_cutoff<leaf par", throws_as<std::invalid_argument>([&] { bwtdc::bwt_dc_par(raw, bad(64, 8, 32)); }));
     expect("n=INT_MAX", throws_as<std::length_error>([] { bwtdc::validate_length(static_cast<std::size_t>(INT_MAX)); }));
     expect("n=INT_MAX-1 accepted", !throws_as<std::length_error>([] { bwtdc::validate_length(static_cast<std::size_t>(INT_MAX) - 1); }));
@@ -276,6 +307,7 @@ int cmd_check() {
     ok = check_edges_dc() && ok;
     ok = check_validation() && ok;
     ok = check_timings() && ok;
+    ok = check_merge_grain() && ok;
     ok = check_inverse_oracle() && ok;
     ok = check_property_vs_naive() && ok;
     ok = check_par_determinism() && ok;

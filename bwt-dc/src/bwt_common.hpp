@@ -20,6 +20,7 @@ struct Params {
     int leaf = 32768;         // max chunk size solved directly
     int grain = 16384;        // block size of the parallel merge stages
     int task_cutoff = 262144; // chunks up to this size recurse sequentially; must be >= leaf
+    int blocks_per_thread = 8; // parallel merge: upper bound on blocks per thread in each stage
     bool par_merge = true;    // parallel path only: false merges with merge_seq
 };
 
@@ -27,7 +28,22 @@ struct Params {
 inline void validate_params(const Params& p) {
     if (p.leaf < 1) throw std::invalid_argument("Params::leaf must be >= 1");
     if (p.grain < 1) throw std::invalid_argument("Params::grain must be >= 1");
+    if (p.blocks_per_thread < 1) throw std::invalid_argument("Params::blocks_per_thread must be >= 1");
     if (p.task_cutoff < p.leaf) throw std::invalid_argument("Params::task_cutoff must be >= Params::leaf");
+}
+
+// Effective block size of a parallel merge stage. libgomp runs a taskloop
+// serially in the creating thread once it would generate more than 64 tasks per
+// thread, so the block count is bounded by blocks_per_thread * team and grain_min
+// only sets the smallest block.
+inline int merge_grain(int span, int grain_min, int team, int blocks_per_thread) {
+    const long long cap = static_cast<long long>(std::max(team, 1)) * blocks_per_thread;
+    const long long g = (static_cast<long long>(span) + cap - 1) / cap;
+    return static_cast<int>(std::max<long long>(grain_min, g));
+}
+
+inline long long merge_blocks(int span, int grain) {
+    return (static_cast<long long>(span) + grain - 1) / grain;
 }
 
 // Positions, gap cells and suffix indexes are int: n + 1 must fit.
@@ -46,6 +62,7 @@ struct Timings {
 // concurrent merges would write the same slots.
 struct MergeStages {
     double occ = 0, occ_prefix = 0, inv_gap = 0, stage1 = 0, prefix = 0, stage3 = 0;
+    long long blocks = 0;  // blocks per stage after bounding by the team size
 };
 
 inline double now_s() {

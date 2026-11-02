@@ -1,6 +1,6 @@
 // Isolated merge microbenchmark: merge_seq vs merge_par on two sorted halves.
-//   bench_merge [--sizes a,b,..] [--threads p,q,..] [--reps N] [--grain G]
-// Sizes are the length of each half. Output (stdout): size,algo,P,rep,stage,seconds.
+//   bench_merge [--sizes a,b,..] [--threads p,q,..] [--reps N] [--grain G] [--blocks-per-thread B]
+// Sizes are the length of each half. Output (stdout): size,algo,P,rep,stage,seconds,blocks.
 // Setup (text, both halves via build_seq) is outside the measured time. Every
 // merge_par output is compared with merge_seq's; a mismatch aborts the run.
 // Repetitions reuse the same data, so rep 1 is cold and later reps are warm; the
@@ -84,6 +84,7 @@ int main(int argc, char** argv) {
         else if (k == "--threads") threads = parse_list(argv[i + 1]);
         else if (k == "--reps") reps = std::atoi(argv[i + 1]);
         else if (k == "--grain") p.grain = std::atoi(argv[i + 1]);
+        else if (k == "--blocks-per-thread") p.blocks_per_thread = std::atoi(argv[i + 1]);
         else {
             std::fprintf(stderr, "unknown option %s\n", k.c_str());
             return 1;
@@ -95,7 +96,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "%s\n", ex.what());
         return 1;
     }
-    std::printf("size,algo,P,rep,stage,seconds\n");
+    std::printf("size,algo,P,rep,stage,seconds,blocks\n");
     for (long size : sizes) {
         Fixture f;
         setup(f, static_cast<int>(size), p);
@@ -115,7 +116,7 @@ int main(int argc, char** argv) {
                 std::fprintf(stderr, "MISMATCH: merge_seq is not repeatable (size=%ld rep=%d)\n", size, rep);
                 return 2;
             }
-            std::printf("%ld,merge_seq,1,%d,total,%.6f\n", size, rep, sec);
+            std::printf("%ld,merge_seq,1,%d,total,%.6f,1\n", size, rep, sec);
         }
 
         for (long P : threads) {
@@ -152,7 +153,7 @@ int main(int argc, char** argv) {
                 } rows[] = {{"occ", st.occ},         {"occ_prefix", st.occ_prefix}, {"inv_gap", st.inv_gap},
                             {"stage1", st.stage1},   {"prefix", st.prefix},         {"stage3", st.stage3},
                             {"total", sec}};
-                for (const auto& r : rows) std::printf("%ld,merge_par,%ld,%d,%s,%.6f\n", size, P, rep, r.name, r.v);
+                for (const auto& r : rows) std::printf("%ld,merge_par,%ld,%d,%s,%.6f,%lld\n", size, P, rep, r.name, r.v, st.blocks);
             }
         }
         std::fflush(stdout);
