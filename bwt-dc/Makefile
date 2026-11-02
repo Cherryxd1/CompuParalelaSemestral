@@ -19,8 +19,12 @@ check-asan: bwt_asan
 bench_merge: src/bench_merge.cpp $(HEADERS)
 	$(CXX) $(CXXFLAGS) src/bench_merge.cpp -o bench_merge
 
+# Small run; bench_merge exits non-zero if merge_par differs from merge_seq.
+check-bench: bench_merge
+	./bench_merge --sizes 20000,200000 --threads 1,2,4,12 --reps 2 > /dev/null
+
 bench: bwt
 	./bench.sh
 
 help:
-	@echo "Targets: bwt, check, check-asan, bench_merge, bench"
+	@echo "Targets: bwt, check, check-asan, bench_merge, check-bench, bench"
