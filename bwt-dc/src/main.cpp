@@ -2,6 +2,7 @@
 //   bwt check                 -> validate naive + sequential D&C + par determinism
 //   bwt run dc SRC [nmax] [leaf] [grain]  -> one CSV line (sequential path)
 //   bwt run par SRC [nmax] [leaf] [grain] -> one CSV line (OpenMP path)
+//   bwt run parsm SRC [nmax] [leaf] [grain] -> like par, but merging with merge_seq
 //   bwt verify SRC [nmax]     -> check every algorithm output by inverse BWT
 //   bwt help                  -> print this help
 // SRC is a file path or gen:N[:sigma] (deterministic synthetic text, seed 12345).
@@ -30,7 +31,8 @@ int usage() {
                  "  bwt check                           validate naive + seq + par determinism\n"
                  "  bwt run dc SRC [nmax] [leaf] [grain] one CSV line, sequential path\n"
                  "  bwt run par SRC [nmax] [leaf] [grain] one CSV line, OpenMP path\n"
-                 "  bwt verify SRC [nmax]               invert dc and par outputs back to the input\n"
+                 "  bwt run parsm SRC [nmax] [leaf] [grain] like par, merging with merge_seq\n"
+                 "  bwt verify SRC [nmax]               invert dc, par and parsm outputs back to the input\n"
                  "  bwt help                            print this help\n";
     return 0;
 }
@@ -43,7 +45,33 @@ void set_threads(int n) {
 #endif
 }
 
+std::string pseudo_text(std::size_t n, unsigned sigma, std::uint64_t seed);
 bool check_par_determinism();
+
+bool check_timings() {
+    const std::string raw = pseudo_text(300000, 4, 3);
+    bwtdc::Params p;
+    p.leaf = 1024;
+    p.grain = 512;
+    p.task_cutoff = 4096;
+    set_threads(4);
+    bool ok = true;
+    for (bool par : {false, true}) {
+        bwtdc::Timings tm;
+        const auto t0 = std::chrono::steady_clock::now();
+        if (par)
+            bwtdc::bwt_dc_par(raw, p, &tm);
+        else
+            bwtdc::bwt_dc_seq(raw, p, &tm);
+        const double total = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        bool pass = tm.t_setup > 0 && tm.t_build > 0 && tm.t_finish > 0 && tm.t_root_merge > 0 &&
+                    tm.t_root_merge <= tm.t_build && tm.t_setup + tm.t_build + tm.t_finish <= total * 1.001;
+        if (!par) pass = pass && tm.t_leaf > 0 && tm.t_merge > 0 && tm.t_leaf + tm.t_merge <= tm.t_build;
+        std::cout << "timings " << (par ? "par" : "dc") << " -> " << (pass ? "OK" : "FAIL") << "\n";
+        ok = ok && pass;
+    }
+    return ok;
+}
 
 // Inverse BWT through LF-mapping: an oracle that does not depend on any merge.
 // Alphabet order is the encoded one ('$' first, then ascending bytes).
@@ -247,6 +275,7 @@ int cmd_check() {
     ok = check_oracles_dc() && ok;
     ok = check_edges_dc() && ok;
     ok = check_validation() && ok;
+    ok = check_timings() && ok;
     ok = check_inverse_oracle() && ok;
     ok = check_property_vs_naive() && ok;
     ok = check_par_determinism() && ok;
@@ -278,7 +307,7 @@ bool check_par_determinism() {
 
     const std::pair<std::string, std::string> cases[] = {
         {pseudo_text(1500000, 4, 7), "dna-1.5M"},
-        {std::string(8000, 'a') + "bananas" + std::string(8000, 'a') + "ab", "repetitive-20K"},
+        {std::string(8000, 'a') + "bananas" + std::string(8000, 'a') + "ab", "repetitive-16K"},
     };
     bool ok = true;
     for (const auto& [raw, tag] : cases) {
@@ -287,7 +316,10 @@ bool check_par_determinism() {
             set_threads(th);
             int bad = 0;
             for (int rep = 0; rep < 3; ++rep) bad += bwtdc::bwt_dc_par(raw, p) != want;
-            std::cout << "par th=" << th << " " << tag << " mismatches=" << bad << "/3 -> " << (bad == 0 ? "OK" : "FAIL") << std::endl;
+            bwtdc::Params psm = p;
+            psm.par_merge = false;
+            bad += bwtdc::bwt_dc_par(raw, psm) != want;
+            std::cout << "par th=" << th << " " << tag << " mismatches=" << bad << "/4 -> " << (bad == 0 ? "OK" : "FAIL") << std::endl;
             ok = ok && bad == 0;
         }
     }
@@ -324,8 +356,9 @@ std::string load_src(const std::string& spec, std::size_t nmax) {
     return t;
 }
 
-int cmd_run_dc(int argc, char** argv) {
-    // bwt run dc SRC [nmax] [leaf] [grain]
+// bwt run ALGO SRC [nmax] [leaf] [grain]; ALGO is dc, par (merge_par) or parsm (merge_seq in the parallel tree).
+// stdout keeps one CSV line (algo,threads,n,leaf,grain,seconds); the phase breakdown goes to stderr.
+int cmd_run(const std::string& algo, int argc, char** argv) {
     if (argc < 4) return usage();
     std::string spec = argv[3];
     std::size_t nmax = argc > 4 ? std::strtoull(argv[4], nullptr, 10) : 0;
@@ -333,32 +366,17 @@ int cmd_run_dc(int argc, char** argv) {
     if (argc > 5) p.leaf = std::atoi(argv[5]);
     if (argc > 6) p.grain = std::atoi(argv[6]);
     p.task_cutoff = std::max(p.task_cutoff, p.leaf);
+    p.par_merge = algo != "parsm";
     std::string raw = load_src(spec, nmax);  // load excluded from timing
+    bwtdc::Timings tm;
     auto t0 = std::chrono::steady_clock::now();
-    volatile std::size_t sink = bwtdc::bwt_dc_seq(raw, p).size();
+    volatile std::size_t sink = (algo == "dc" ? bwtdc::bwt_dc_seq(raw, p, &tm) : bwtdc::bwt_dc_par(raw, p, &tm)).size();
     (void)sink;
     auto t1 = std::chrono::steady_clock::now();
     double sec = std::chrono::duration<double>(t1 - t0).count();
-    std::printf("dc,0,%zu,%d,%d,%.6f\n", raw.size(), p.leaf, p.grain, sec);
-    return 0;
-}
-
-int cmd_run_par(int argc, char** argv) {
-    // bwt run par SRC [nmax] [leaf] [grain]
-    if (argc < 4) return usage();
-    std::string spec = argv[3];
-    std::size_t nmax = argc > 4 ? std::strtoull(argv[4], nullptr, 10) : 0;
-    bwtdc::Params p;
-    if (argc > 5) p.leaf = std::atoi(argv[5]);
-    if (argc > 6) p.grain = std::atoi(argv[6]);
-    p.task_cutoff = std::max(p.task_cutoff, p.leaf);
-    std::string raw = load_src(spec, nmax);  // load excluded from timing
-    auto t0 = std::chrono::steady_clock::now();
-    volatile std::size_t sink = bwtdc::bwt_dc_par(raw, p).size();
-    (void)sink;
-    auto t1 = std::chrono::steady_clock::now();
-    double sec = std::chrono::duration<double>(t1 - t0).count();
-    std::printf("par,%d,%zu,%d,%d,%.6f\n", bwtdc::active_threads(), raw.size(), p.leaf, p.grain, sec);
+    std::printf("%s,%d,%zu,%d,%d,%.6f\n", algo.c_str(), algo == "dc" ? 0 : bwtdc::active_threads(), raw.size(), p.leaf, p.grain, sec);
+    std::fprintf(stderr, "timing,%s,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f\n", algo.c_str(), tm.t_setup, tm.t_build, tm.t_finish, tm.t_leaf,
+                 tm.t_merge, tm.t_root_merge);
     return 0;
 }
 
@@ -376,6 +394,8 @@ int cmd_verify(int argc, char** argv) {
     };
     report("dc", bwtdc::bwt_dc_seq(raw, p));
     report("par", bwtdc::bwt_dc_par(raw, p));
+    p.par_merge = false;
+    report("parsm", bwtdc::bwt_dc_par(raw, p));
     return ok ? 0 : 2;
 }
 
@@ -386,7 +406,9 @@ int main(int argc, char** argv) {
     std::string mode = argv[1];
     if (mode == "check") return cmd_check();
     if (mode == "verify") return cmd_verify(argc, argv);
-    if (mode == "run" && argc > 2 && std::string(argv[2]) == "dc") return cmd_run_dc(argc, argv);
-    if (mode == "run" && argc > 2 && std::string(argv[2]) == "par") return cmd_run_par(argc, argv);
+    if (mode == "run" && argc > 2) {
+        const std::string algo = argv[2];
+        if (algo == "dc" || algo == "par" || algo == "parsm") return cmd_run(algo, argc, argv);
+    }
     return usage();
 }

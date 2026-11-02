@@ -2,6 +2,7 @@
 // BWT divide y vencerás, versión PARALELA con OpenMP tasks.
 // Comparte contexto, hojas y primitivas con la versión secuencial (bwt_common.hpp).
 #include "bwt_common.hpp"
+#include "bwt_seq.hpp"
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -15,6 +16,14 @@ inline void merge_par(Ctx& c, int lo, int mid, int hi, int src, int dst) {
     const auto& t = *c.tp;
     const int sigma = c.sigma;
     const int grain = c.p.grain;
+    MergeStages* const ms = c.ms;
+    double lap = ms ? now_s() : 0;
+    const auto stage = [&](double MergeStages::*slot) {
+        if (!ms) return;
+        const double now = now_s();
+        ms->*slot = now - lap;
+        lap = now;
+    };
     const int mL = mid - lo, mR = hi - mid;
     const int* saL = c.sa[src].data() + lo;
     const int* saR = c.sa[src].data() + mid;
@@ -37,12 +46,14 @@ inline void merge_par(Ctx& c, int lo, int mid, int hi, int src, int dst) {
                     if (bL[i] != kSent) row[bL[i]]++;
             }
         }
+        stage(&MergeStages::occ);
         for (int r = 1; r < rows; ++r) {
             int* row = &occ[static_cast<std::size_t>(r) * static_cast<std::size_t>(sigma)];
             const int* prev = &occ[static_cast<std::size_t>(r - 1) * static_cast<std::size_t>(sigma)];
             for (int s = 0; s < sigma; ++s) row[s] += prev[s];
         }
     }
+    stage(&MergeStages::occ_prefix);
     std::vector<int> cnt(static_cast<std::size_t>(sigma), 0);
     for (int s = 0; s < sigma; ++s) cnt[static_cast<std::size_t>(s)] = occ[static_cast<std::size_t>(rows - 1) * static_cast<std::size_t>(sigma) + static_cast<std::size_t>(s)];
     for (int i = (rows - 1) * kOccBlk; i < mL; ++i)
@@ -59,6 +70,8 @@ inline void merge_par(Ctx& c, int lo, int mid, int hi, int src, int dst) {
 #pragma omp taskloop default(none) firstprivate(gap) grainsize(grain) nogroup
         for (int i = 0; i <= mL; ++i) gap[i] = 0;
     }
+
+    stage(&MergeStages::inv_gap);
 
     // Stage 1: one T_R block per iteration; right-to-left chain inside a block
     // is sequential by construction, blocks run in parallel (atomics commute).
@@ -84,6 +97,8 @@ inline void merge_par(Ctx& c, int lo, int mid, int hi, int src, int dst) {
         }
     }
 
+    stage(&MergeStages::stage1);
+
     // Stage 2: sequential exclusive prefix, O(mL).
     int run = 0;
     for (int i = 0; i <= mL; ++i) {
@@ -92,6 +107,7 @@ inline void merge_par(Ctx& c, int lo, int mid, int hi, int src, int dst) {
         run += v;
     }
     const int* P = gap;
+    stage(&MergeStages::prefix);
 
     // Stage 3: one B_L block per iteration; ranges [a0+P[a0], a1+P[a1]) disjoint.
     int* saO = c.sa[dst].data() + lo;
@@ -120,6 +136,17 @@ inline void merge_par(Ctx& c, int lo, int mid, int hi, int src, int dst) {
                 }
         }
     }
+    stage(&MergeStages::stage3);
+}
+
+inline void merge_dispatch(Ctx& c, int lo, int mid, int hi, int src, int dst) {
+    const bool root = c.tm && lo == 0 && hi == c.n;
+    const double t0 = root ? now_s() : 0;
+    if (c.p.par_merge)
+        merge_par(c, lo, mid, hi, src, dst);
+    else
+        merge_seq(c, lo, mid, hi, src, dst);
+    if (root) c.tm->t_root_merge = now_s() - t0;
 }
 
 inline void build_par(Ctx& c, int lo, int hi, int dst) {
@@ -127,20 +154,19 @@ inline void build_par(Ctx& c, int lo, int hi, int dst) {
         leaf_seq(c, lo, hi, dst);
         return;
     }
-    // Use task_cutoff for parallel recursion; below this size, run sequentially to avoid task overhead
+    int mid = lo + (hi - lo) / 2;
+    // Chunks up to task_cutoff recurse sequentially to avoid task overhead.
     if (hi - lo <= c.p.task_cutoff) {
-        int mid = lo + (hi - lo) / 2;
         build_par(c, lo, mid, 1 - dst);
         build_par(c, mid, hi, 1 - dst);
-        merge_par(c, lo, mid, hi, 1 - dst, dst);
+        merge_dispatch(c, lo, mid, hi, 1 - dst, dst);
         return;
     }
-    int mid = lo + (hi - lo) / 2;
 #pragma omp task shared(c) firstprivate(lo, mid, dst)
     build_par(c, lo, mid, 1 - dst);
     build_par(c, mid, hi, 1 - dst);
 #pragma omp taskwait
-    merge_par(c, lo, mid, hi, 1 - dst, dst);
+    merge_dispatch(c, lo, mid, hi, 1 - dst, dst);
 }
 
 inline int active_threads() {
@@ -152,9 +178,10 @@ inline int active_threads() {
 }
 
 // Input: raw text WITHOUT sentinel. Output: BWT string with '$'.
-inline std::string bwt_dc_par(const std::string& raw, Params p = Params()) {
+inline std::string bwt_dc_par(const std::string& raw, Params p = Params(), Timings* tm = nullptr) {
     validate_params(p);
     validate_length(raw.size() + 1);
+    const double t_in = now_s();
     Encoded e = encode(raw);
     const int n = static_cast<int>(e.t.size());
     Ctx c;
@@ -162,12 +189,14 @@ inline std::string bwt_dc_par(const std::string& raw, Params p = Params()) {
     c.n = n;
     c.sigma = e.sigma;
     c.p = p;
+    c.tm = tm;
     for (int d = 0; d < 2; ++d) {
         c.sa[d].assign(static_cast<std::size_t>(n), 0);
         c.b[d].assign(static_cast<std::size_t>(n), 0);
     }
     c.gap.assign(static_cast<std::size_t>(n) + 1, 0);
     c.inv.assign(static_cast<std::size_t>(n), 0);
+    const double t_built0 = now_s();
     if (n <= p.leaf) {
         leaf_seq(c, 0, n, 0);
     } else {
@@ -175,10 +204,16 @@ inline std::string bwt_dc_par(const std::string& raw, Params p = Params()) {
 #pragma omp single
         build_par(c, 0, n, 0);
     }
+    const double t_built1 = now_s();
     std::string out(static_cast<std::size_t>(n), '$');
     for (int i = 0; i < n; ++i) {
         int v = c.b[0][static_cast<std::size_t>(i)];
         out[static_cast<std::size_t>(i)] = (v == kSent || v == 0) ? '$' : e.back[static_cast<std::size_t>(v)];
+    }
+    if (tm) {
+        tm->t_setup = t_built0 - t_in;
+        tm->t_build = t_built1 - t_built0;
+        tm->t_finish = now_s() - t_built1;
     }
     return out;
 }

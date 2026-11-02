@@ -3,6 +3,7 @@
 // parámetros, codificación del alfabeto, comparación de sufijos, contexto,
 // hojas (leaf_seq) y primitivas de rank/búsqueda usadas por los merges.
 #include <algorithm>
+#include <chrono>
 #include <climits>
 #include <cstdint>
 #include <numeric>
@@ -19,6 +20,7 @@ struct Params {
     int leaf = 32768;         // max chunk size solved directly
     int grain = 16384;        // block size of the parallel merge stages
     int task_cutoff = 262144; // chunks up to this size recurse sequentially; must be >= leaf
+    bool par_merge = true;    // parallel path only: false merges with merge_seq
 };
 
 // Rejects parameter values that would divide by zero or stall the recursion.
@@ -31,6 +33,23 @@ inline void validate_params(const Params& p) {
 // Positions, gap cells and suffix indexes are int: n + 1 must fit.
 inline void validate_length(std::size_t n) {
     if (n >= static_cast<std::size_t>(INT_MAX)) throw std::length_error("text too long: n must be < INT_MAX");
+}
+
+// Wall-clock phases in seconds. t_leaf/t_merge are summed over the sequential
+// recursion only; t_root_merge is the wall time of the top-level merge.
+struct Timings {
+    double t_setup = 0, t_build = 0, t_finish = 0;
+    double t_leaf = 0, t_merge = 0, t_root_merge = 0;
+};
+
+// Per-stage wall time of one merge_par call. Only valid for an isolated merge:
+// concurrent merges would write the same slots.
+struct MergeStages {
+    double occ = 0, occ_prefix = 0, inv_gap = 0, stage1 = 0, prefix = 0, stage3 = 0;
+};
+
+inline double now_s() {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
 struct Encoded {
@@ -79,6 +98,8 @@ struct Ctx {
     const std::vector<uint8_t>* tp;
     int n = 0, sigma = 0;
     Params p;
+    Timings* tm = nullptr;  // null: no instrumentation
+    MergeStages* ms = nullptr;  // null: no per-stage timing in merge_par
     std::vector<int> sa[2];  // chunk [lo,hi) lives at indexes [lo,hi)
     std::vector<int> b[2];   // BWT codes, kSent = pending
     std::vector<int> gap;    // work array, mL+1 cells at [lo,mid]

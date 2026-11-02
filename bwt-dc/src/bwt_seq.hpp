@@ -73,19 +73,28 @@ inline void merge_seq(Ctx& c, int lo, int mid, int hi, int src, int dst) {
 
 inline void build_seq(Ctx& c, int lo, int hi, int dst) {
     if (hi - lo <= c.p.leaf) {
+        const double t0 = c.tm ? now_s() : 0;
         leaf_seq(c, lo, hi, dst);
+        if (c.tm) c.tm->t_leaf += now_s() - t0;
         return;
     }
     int mid = lo + (hi - lo) / 2;
     build_seq(c, lo, mid, 1 - dst);
     build_seq(c, mid, hi, 1 - dst);
+    const double t0 = c.tm ? now_s() : 0;
     merge_seq(c, lo, mid, hi, 1 - dst, dst);
+    if (c.tm) {
+        const double dt = now_s() - t0;
+        c.tm->t_merge += dt;
+        if (lo == 0 && hi == c.n) c.tm->t_root_merge = dt;
+    }
 }
 
 // Input: raw text WITHOUT sentinel. Output: BWT string with '$'.
-inline std::string bwt_dc_seq(const std::string& raw, Params p = Params()) {
+inline std::string bwt_dc_seq(const std::string& raw, Params p = Params(), Timings* tm = nullptr) {
     validate_params(p);
     validate_length(raw.size() + 1);
+    const double t_in = now_s();
     Encoded e = encode(raw);
     const int n = static_cast<int>(e.t.size());
     Ctx c;
@@ -93,17 +102,25 @@ inline std::string bwt_dc_seq(const std::string& raw, Params p = Params()) {
     c.n = n;
     c.sigma = e.sigma;
     c.p = p;
+    c.tm = tm;
     for (int d = 0; d < 2; ++d) {
         c.sa[d].assign(static_cast<std::size_t>(n), 0);
         c.b[d].assign(static_cast<std::size_t>(n), 0);
     }
     c.gap.assign(static_cast<std::size_t>(n) + 1, 0);
     c.inv.assign(static_cast<std::size_t>(n), 0);
+    const double t_built0 = now_s();
     build_seq(c, 0, n, 0);
+    const double t_built1 = now_s();
     std::string out(static_cast<std::size_t>(n), '$');
     for (int i = 0; i < n; ++i) {
         int v = c.b[0][static_cast<std::size_t>(i)];
         out[static_cast<std::size_t>(i)] = (v == kSent || v == 0) ? '$' : e.back[static_cast<std::size_t>(v)];
+    }
+    if (tm) {
+        tm->t_setup = t_built0 - t_in;
+        tm->t_build = t_built1 - t_built0;
+        tm->t_finish = now_s() - t_built1;
     }
     return out;
 }

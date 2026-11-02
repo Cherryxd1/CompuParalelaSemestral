@@ -16,8 +16,11 @@ check-asan: bwt_asan
 	./bwt_asan check 2>&1 | tee asan_entrega2.log
 	! grep -qE 'ERROR: AddressSanitizer|runtime error' asan_entrega2.log
 
+bench_merge: src/bench_merge.cpp $(HEADERS)
+	$(CXX) $(CXXFLAGS) src/bench_merge.cpp -o bench_merge
+
 bench: bwt
 	./bench.sh
 
 help:
-	@echo "Targets: bwt, check, check-asan, bench"
+	@echo "Targets: bwt, check, check-asan, bench_merge, bench"
