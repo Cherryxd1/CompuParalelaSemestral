@@ -34,6 +34,9 @@ int usage() {
                  "  bwt run parsm SRC [nmax] [leaf] [grain] like par, merging with merge_seq\n"
                  "  bwt verify SRC [nmax]               invert dc, par and parsm outputs back to the input\n"
                  "  bwt help                            print this help\n";
+#ifdef PROFILE
+    std::cout << "  bwt prof dc|par SRC [nmax] [leaf] [grain]  profile CSV line (needs -DPROFILE)\n";
+#endif
     return 0;
 }
 
@@ -412,6 +415,48 @@ int cmd_run(const std::string& algo, int argc, char** argv) {
     return 0;
 }
 
+#ifdef PROFILE
+// bwt prof dc|par SRC [nmax] [leaf] [grain]: one PROF CSV line + one LEVEL line
+// per tree level. Only present in the -DPROFILE build; the normal build has no
+// such command and its output is unchanged.
+int cmd_prof(int argc, char** argv) {
+    if (argc < 4) return usage();
+    const std::string algo = argv[2];
+    if (algo != "dc" && algo != "par") return usage();
+    const std::string spec = argv[3];
+    std::size_t nmax = argc > 4 ? std::strtoull(argv[4], nullptr, 10) : 0;
+    bwtdc::Params p;
+    if (argc > 5) p.leaf = std::atoi(argv[5]);
+    if (argc > 6) p.grain = std::atoi(argv[6]);
+    p.task_cutoff = std::max(p.task_cutoff, p.leaf);
+    p.par_merge = true;
+    std::string raw = load_src(spec, nmax);  // load excluded from timing
+    bwtdc::Timings tm;
+    const auto t0 = std::chrono::steady_clock::now();
+    std::string out = (algo == "dc") ? bwtdc::bwt_dc_seq(raw, p, &tm) : bwtdc::bwt_dc_par(raw, p, &tm);
+    const auto t1 = std::chrono::steady_clock::now();
+    const double total = std::chrono::duration<double>(t1 - t0).count();
+    const std::size_t osz = out.size();
+    const bwtdc::ProfileData& pd = bwtdc::g_prof_data;
+    const int threads = (algo == "dc") ? 0 : bwtdc::active_threads();
+    std::printf(
+        "PROF,%s,%d,%zu,%d,%d,%d,%d,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,"
+        "%lld,%lld,%lld,%lld,%lld,%lld,%lld,%lld,%lld,%.6f\n",
+        algo.c_str(), threads, osz, p.leaf, p.grain, p.task_cutoff, p.blocks_per_thread, total, tm.t_setup, tm.t_build,
+        tm.t_finish, tm.t_leaf, tm.t_merge, pd.t_gap_setup, pd.t_gap_binsearch, pd.t_gap_extend, pd.t_gap_write,
+        pd.n_leaves, pd.n_merges, pd.merges_gt_cutoff, pd.merges_le_cutoff, pd.cmp_calls, pd.cmp_chars,
+        pd.cmp_max_chars, pd.bterm_evals, pd.bterm_true, pd.t_par_prefix);
+    for (std::size_t l = 0; l < pd.levels.size(); ++l) {
+        const bwtdc::ProfileData::LevelStat& L = pd.levels[l];
+        const double avg = L.merges ? static_cast<double>(L.chars) / static_cast<double>(L.merges) : 0.0;
+        const double pct = (tm.t_merge > 0.0) ? 100.0 * L.time / tm.t_merge : 0.0;
+        std::printf("LEVEL,%s,%d,%zu,%lld,%.3f,%lld,%.6f,%.4f\n", algo.c_str(), threads, l, L.merges, avg, L.chars,
+                    L.time, pct);
+    }
+    return 0;
+}
+#endif
+
 int cmd_verify(int argc, char** argv) {
     // bwt verify SRC [nmax]: each algorithm's output must invert back to the input.
     if (argc < 3) return usage();
@@ -438,6 +483,9 @@ int main(int argc, char** argv) {
     std::string mode = argv[1];
     if (mode == "check") return cmd_check();
     if (mode == "verify") return cmd_verify(argc, argv);
+#ifdef PROFILE
+    if (mode == "prof" && argc > 2) return cmd_prof(argc, argv);
+#endif
     if (mode == "run" && argc > 2) {
         const std::string algo = argv[2];
         if (algo == "dc" || algo == "par" || algo == "parsm") return cmd_run(algo, argc, argv);

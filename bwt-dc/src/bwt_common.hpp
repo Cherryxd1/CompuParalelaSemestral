@@ -69,6 +69,50 @@ inline double now_s() {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
+#ifdef PROFILE
+// Instrumentation collected only when the translation unit is built with
+// -DPROFILE. Nothing here exists in the normal build, so the algorithm and its
+// output are unchanged. The counters are written by the sequential path (one
+// thread); the parallel path only accumulates t_par_prefix, with omp atomic.
+struct ProfileData {
+    struct LevelStat {
+        long long merges = 0;  // merges at this tree level
+        long long chars = 0;   // sum of chunk spans (hi-lo) at this level
+        double time = 0.0;     // accumulated wall time of those merges (s)
+    };
+    std::vector<LevelStat> levels;  // index 0 = root
+
+    long long n_leaves = 0;
+    long long n_merges = 0;
+    long long merges_gt_cutoff = 0;  // span >  task_cutoff (parallel region in par)
+    long long merges_le_cutoff = 0;  // span <= task_cutoff (sequential recursion in par)
+
+    // merge_seq sub-phases, summed over every merge (s)
+    double t_gap_setup = 0.0;      // occ checkpoints + C_L + inverse SA + gap zero
+    double t_gap_binsearch = 0.0;  // initial count_less()
+    double t_gap_extend = 0.0;     // right-to-left Eq.3 extension loop
+    double t_gap_write = 0.0;      // interleave (Stage 2 write)
+
+    // suffix comparisons inside cmp_suf
+    long long cmp_calls = 0;
+    long long cmp_chars = 0;
+    long long cmp_max_chars = 0;
+
+    // term b of Eq.3 (evaluations and how many were 1)
+    long long bterm_evals = 0;
+    long long bterm_true = 0;
+
+    // parallel path: total time of the sequential prefix sum (Stage 2),
+    // summed over every merge_par call. Accumulated with omp atomic.
+    double t_par_prefix = 0.0;
+};
+
+inline ProfileData g_prof_data;        // reset at the start of each measured call
+inline ProfileData* g_prof = nullptr;  // non-null only during the sequential path
+inline bool g_count_cmp = false;       // true only during the sequential path
+inline bool g_par_active = false;      // true while a parallel build is running
+#endif
+
 struct Encoded {
     std::vector<uint8_t> t;  // codes, t.back() == 0 ('$')
     std::vector<char> back;  // back[c] = original byte; back[0] = '$'
@@ -99,15 +143,37 @@ inline Encoded encode(const std::string& raw) {
 }
 
 inline int cmp_suf(const std::vector<uint8_t>& t, int a, int b) {
+#ifdef PROFILE
+    long long prof_chars = 0;
+#endif
     const std::size_t n = t.size();
     const std::size_t len = n - static_cast<std::size_t>(a > b ? a : b);
     for (std::size_t i = 0; i < len; ++i) {
         uint8_t ca = t[static_cast<std::size_t>(a) + i];
         uint8_t cb = t[static_cast<std::size_t>(b) + i];
-        if (ca != cb) return ca < cb ? -1 : 1;
+#ifdef PROFILE
+        ++prof_chars;
+#endif
+        if (ca != cb) {
+#ifdef PROFILE
+            if (g_count_cmp) {
+                ++g_prof->cmp_calls;
+                g_prof->cmp_chars += prof_chars;
+                if (prof_chars > g_prof->cmp_max_chars) g_prof->cmp_max_chars = prof_chars;
+            }
+#endif
+            return ca < cb ? -1 : 1;
+        }
     }
     const std::size_t la = n - static_cast<std::size_t>(a);
     const std::size_t lb = n - static_cast<std::size_t>(b);
+#ifdef PROFILE
+    if (g_count_cmp) {
+        ++g_prof->cmp_calls;
+        g_prof->cmp_chars += prof_chars;
+        if (prof_chars > g_prof->cmp_max_chars) g_prof->cmp_max_chars = prof_chars;
+    }
+#endif
     return la == lb ? 0 : (la < lb ? -1 : 1);
 }
 
@@ -121,6 +187,9 @@ struct Ctx {
     std::vector<int> b[2];   // BWT codes, kSent = pending
     std::vector<int> gap;    // work array, mL+1 cells at [lo,mid]
     std::vector<int> inv;    // work array, inverse SA of T_R over [mid,hi)
+#ifdef PROFILE
+    int cur_level = 0;  // recursion depth (root = 0); used only for per-level stats
+#endif
 };
 
 inline void leaf_seq(Ctx& c, int lo, int hi, int d) {

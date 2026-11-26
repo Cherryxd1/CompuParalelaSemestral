@@ -5,6 +5,11 @@ HEADERS = src/bwt.hpp src/bwt_common.hpp src/bwt_seq.hpp src/bwt_par.hpp src/bwt
 bwt: src/main.cpp $(HEADERS)
 	$(CXX) $(CXXFLAGS) src/main.cpp -o bwt
 
+# Profiling build: same flags plus -DPROFILE. All new instrumentation is guarded
+# by that macro, so the `bwt` target above is byte-for-byte the normal algorithm.
+bwt_prof: src/main.cpp $(HEADERS)
+	$(CXX) $(CXXFLAGS) -DPROFILE src/main.cpp -o bwt_prof
+
 check: bwt
 	./bwt check
 

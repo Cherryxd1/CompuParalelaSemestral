@@ -106,6 +106,9 @@ inline void merge_par(Ctx& c, int lo, int mid, int hi, int src, int dst) {
     stage(&MergeStages::stage1);
 
     // Stage 2: sequential exclusive prefix, O(mL).
+#ifdef PROFILE
+    const double pp_t0 = g_par_active ? now_s() : 0.0;
+#endif
     int run = 0;
     for (int i = 0; i <= mL; ++i) {
         int v = gap[i];
@@ -113,6 +116,15 @@ inline void merge_par(Ctx& c, int lo, int mid, int hi, int src, int dst) {
         run += v;
     }
     const int* P = gap;
+#ifdef PROFILE
+    if (g_par_active) {
+        const double pp_dt = now_s() - pp_t0;
+#ifdef _OPENMP
+#pragma omp atomic
+#endif
+        g_prof_data.t_par_prefix += pp_dt;
+    }
+#endif
     stage(&MergeStages::prefix);
 
     // Stage 3: one B_L block per iteration; ranges [a0+P[a0], a1+P[a1]) disjoint.
@@ -187,6 +199,10 @@ inline int active_threads() {
 inline std::string bwt_dc_par(const std::string& raw, Params p = Params(), Timings* tm = nullptr) {
     validate_params(p);
     validate_length(raw.size() + 1);
+#ifdef PROFILE
+    g_prof_data = ProfileData{};
+    g_par_active = true;
+#endif
     const double t_in = now_s();
     Encoded e = encode(raw);
     const int n = static_cast<int>(e.t.size());
@@ -211,6 +227,9 @@ inline std::string bwt_dc_par(const std::string& raw, Params p = Params(), Timin
         build_par(c, 0, n, 0);
     }
     const double t_built1 = now_s();
+#ifdef PROFILE
+    g_par_active = false;
+#endif
     std::string out(static_cast<std::size_t>(n), '$');
     for (int i = 0; i < n; ++i) {
         int v = c.b[0][static_cast<std::size_t>(i)];
