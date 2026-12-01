@@ -75,6 +75,31 @@ def pct(a, b):
     return 100.0 * a / b
 
 
+def fi(x):
+    """Integer with thousands separators (counts, spans, bytes)."""
+    if x is None:
+        return "n/a"
+    return f"{int(round(x)):,}"
+
+
+def spread(rows, key):
+    """(min, max, (max-min)/median*100) for a column."""
+    vals = []
+    for r in rows:
+        v = r.get(key)
+        if v in (None, ""):
+            continue
+        try:
+            vals.append(float(v))
+        except ValueError:
+            pass
+    if not vals:
+        return None, None, None
+    lo, hi = min(vals), max(vals)
+    m = st.median(vals)
+    return lo, hi, (100.0 * (hi - lo) / m if m else None)
+
+
 # ------------------------------------------------------------------------- svg
 def _esc(s):
     return html.escape(str(s))
@@ -218,13 +243,22 @@ def main():
             se = med(rows, "setup")
             le = med(rows, "leaf")
             me = med(rows, "merge")
-            fi = med(rows, "finish")
+            fi_ = med(rows, "finish")
             rss = med(rows, "maxrss_kb")
             rss_mib = rss / 1024.0 if rss else None
-            ph[ds] = dict(total=tot, setup=se, leaf=le, merge=me, finish=fi, rss=rss_mib)
-            md.append(f"| {ds} | {fmt(tot)} | {fmt(se)} | {fmt(le)} | {fmt(me)} | {fmt(fi)} | "
+            ph[ds] = dict(total=tot, setup=se, leaf=le, merge=me, finish=fi_, rss=rss_mib)
+            md.append(f"| {ds} | {fmt(tot)} | {fmt(se)} | {fmt(le)} | {fmt(me)} | {fmt(fi_)} | "
                       f"{fmt(pct(se,tot),2)} | {fmt(pct(le,tot),2)} | {fmt(pct(me,tot),2)} | "
-                      f"{fmt(pct(fi,tot),2)} | {fmt(rss_mib,1)} |")
+                      f"{fmt(pct(fi_,tot),2)} | {fmt(rss_mib,1)} |")
+        md.append("")
+        md.append("Dispersion del total por dataset (5 corridas cronometradas, proceso fijado con `taskset`):")
+        md.append("")
+        md.append("| dataset | min (s) | mediana (s) | max (s) | dispersion (max-min)/mediana |")
+        md.append("|---|---:|---:|---:|---:|")
+        for ds in clean_ds:
+            rows = [r for r in clean if r["dataset"] == ds]
+            lo, hi, sp = spread(rows, "seconds")
+            md.append(f"| {ds} | {fmt(lo)} | {fmt(med(rows,'seconds'))} | {fmt(hi)} | {fmt(sp,2)} % |")
         md.append("")
         # consistency
         md.append("Chequeo de consistencia (build limpio):")
@@ -234,9 +268,9 @@ def main():
         for ds in clean_ds:
             rows = [r for r in clean if r["dataset"] == ds]
             b = med(rows, "build")
-            se, le, me, fi = med(rows, "setup"), med(rows, "leaf"), med(rows, "merge"), med(rows, "finish")
+            se, le, me, fn = med(rows, "setup"), med(rows, "leaf"), med(rows, "merge"), med(rows, "finish")
             tot = med(rows, "seconds")
-            s1 = None if None in (se, le, me, fi) else se + le + me + fi
+            s1 = None if None in (se, le, me, fn) else se + le + me + fn
             s2 = None if None in (le, me) else le + me
             md.append(f"| {ds} | {fmt(s1)} | {fmt(tot)} | {fmt(None if None in (s1,tot) else s1-tot)} | "
                       f"{fmt(s2)} | {fmt(b)} | {fmt(None if None in (s2,b) else s2-b)} |")
@@ -309,8 +343,8 @@ def main():
             mx = med(rows, "cmp_max_chars"); be = med(rows, "bterm_evals"); bt = med(rows, "bterm_true")
             avg = (ch / cc) if (cc and ch) else None
             cnt[ds] = dict(nl=nl, nm=nm, cc=cc, ch=ch, avg=avg, mx=mx, be=be, bt=bt)
-            md.append(f"| {ds} | {fmt(nl,0)} | {fmt(nm,0)} | {fmt(cc,0)} | {fmt(ch,0)} | {fmt(avg,2)} | "
-                      f"{fmt(mx,0)} | {fmt(be,0)} | {fmt(bt,0)} | {fmt(pct(bt,be),3)} |")
+            md.append(f"| {ds} | {fi(nl)} | {fi(nm)} | {fi(cc)} | {fi(ch)} | {fmt(avg,2)} | "
+                      f"{fi(mx)} | {fi(be)} | {fi(bt)} | {fmt(pct(bt,be),3)} |")
         md.append("")
         md.append("Chequeo: hojas - 1 == merges?  " +
                   "; ".join(f"{ds}: {'OK' if (cnt[ds]['nl'] is not None and cnt[ds]['nm'] is not None and cnt[ds]['nl']-1==cnt[ds]['nm']) else 'NO'}" for ds in prof_ds))
@@ -340,8 +374,8 @@ def main():
                 lv.setdefault(int(float(r["level"])), []).append(r)
             for level in sorted(lv):
                 rr = lv[level]
-                md.append(f"| {level} | {fmt(med(rr,'merges'),0)} | {fmt(med(rr,'avg_span'),1)} | "
-                          f"{fmt(med(rr,'chars'),0)} | {fmt(med(rr,'time'))} | {fmt(med(rr,'pct'),2)} |")
+                md.append(f"| {level} | {fi(med(rr,'merges'))} | {fi(med(rr,'avg_span'))} | "
+                          f"{fi(med(rr,'chars'))} | {fmt(med(rr,'time'))} | {fmt(med(rr,'pct'),2)} |")
             md.append("")
             lvl_list = sorted(lv)
             chart_grouped(f"Tiempo de merge por nivel ({ds})", [str(l) for l in lvl_list],
@@ -359,7 +393,7 @@ def main():
         for ds in clean_ds:
             n = dataset_n(ds)
             p = ph[ds]
-            md.append(f"| {ds} | {int(n) if n else 'n/a'} | {fmt(p['total'])} | "
+            md.append(f"| {ds} | {fi(n)} | {fmt(p['total'])} | "
                       f"{fmt((p['total'] or 0)*1e9/n if n else None,3)} | "
                       f"{fmt((p['leaf'] or 0)*1e9/n if n else None,3)} | "
                       f"{fmt((p['merge'] or 0)*1e9/n if n else None,3)} |")
