@@ -1,0 +1,4 @@
+dataset,algo,P,rep,seconds,maxrss_kb
+gen:200000:4,dc,0,1,0.040719,9040
+gen:200000:4,par,1,1,0.040799,9064
+gen:200000:4,par,4,1,0.042122,9068

@@ -1,0 +1,6 @@
+N=10000000
+baseline_ns_per_iter,2.207
+one_call_ns,20.880
+pair_ns,43.555
+one_call_total_s,0.230870
+pair_total_s,0.457625

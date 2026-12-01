@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="430" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+<text x="390.0" y="26" text-anchor="middle" font-size="15" font-weight="600" fill="#222">Tiempo de merge por nivel (10M)</text>
+<line x1="75" y1="355.0" x2="605" y2="355.0" stroke="#e6e6e6"/>
+<text x="67" y="359.0" text-anchor="end" fill="#555">0.00</text>
+<line x1="75" y1="295.0" x2="605" y2="295.0" stroke="#e6e6e6"/>
+<text x="67" y="299.0" text-anchor="end" fill="#555">0.19</text>
+<line x1="75" y1="235.0" x2="605" y2="235.0" stroke="#e6e6e6"/>
+<text x="67" y="239.0" text-anchor="end" fill="#555">0.39</text>
+<line x1="75" y1="175.0" x2="605" y2="175.0" stroke="#e6e6e6"/>
+<text x="67" y="179.0" text-anchor="end" fill="#555">0.58</text>
+<line x1="75" y1="115.0" x2="605" y2="115.0" stroke="#e6e6e6"/>
+<text x="67" y="119.0" text-anchor="end" fill="#555">0.78</text>
+<line x1="75" y1="55.0" x2="605" y2="55.0" stroke="#e6e6e6"/>
+<text x="67" y="59.0" text-anchor="end" fill="#555">0.97</text>
+<line x1="75" y1="55" x2="75" y2="355" stroke="#888"/>
+<line x1="75" y1="355" x2="605" y2="355" stroke="#888"/>
+<text x="340" y="395" text-anchor="middle" fill="#333">nivel del arbol</text>
+<text x="18" y="205" text-anchor="middle" fill="#333" transform="rotate(-90 18 205)">tiempo (s)</text>
+<rect x="80.9" y="55.0" width="43.3" height="300.0" fill="#4e79a7"><title>10M: 0.974</title></rect>
+<text x="104" y="375" text-anchor="middle" fill="#333">0</text>
+<rect x="139.8" y="113.0" width="43.3" height="242.0" fill="#4e79a7"><title>10M: 0.786</title></rect>
+<text x="163" y="375" text-anchor="middle" fill="#333">1</text>
+<rect x="198.7" y="197.4" width="43.3" height="157.6" fill="#4e79a7"><title>10M: 0.512</title></rect>
+<text x="222" y="375" text-anchor="middle" fill="#333">2</text>
+<rect x="257.6" y="233.4" width="43.3" height="121.6" fill="#4e79a7"><title>10M: 0.395</title></rect>
+<text x="281" y="375" text-anchor="middle" fill="#333">3</text>
+<rect x="316.4" y="243.6" width="43.3" height="111.4" fill="#4e79a7"><title>10M: 0.362</title></rect>
+<text x="340" y="375" text-anchor="middle" fill="#333">4</text>
+<rect x="375.3" y="255.8" width="43.3" height="99.2" fill="#4e79a7"><title>10M: 0.322</title></rect>
+<text x="399" y="375" text-anchor="middle" fill="#333">5</text>
+<rect x="434.2" y="263.0" width="43.3" height="92.0" fill="#4e79a7"><title>10M: 0.299</title></rect>
+<text x="458" y="375" text-anchor="middle" fill="#333">6</text>
+<rect x="493.1" y="263.3" width="43.3" height="91.7" fill="#4e79a7"><title>10M: 0.298</title></rect>
+<text x="517" y="375" text-anchor="middle" fill="#333">7</text>
+<rect x="552.0" y="263.5" width="43.3" height="91.5" fill="#4e79a7"><title>10M: 0.297</title></rect>
+<text x="576" y="375" text-anchor="middle" fill="#333">8</text>
+<rect x="625" y="58" width="12" height="12" fill="#4e79a7"/>
+<text x="643" y="69" fill="#333">10M</text>
+</svg>

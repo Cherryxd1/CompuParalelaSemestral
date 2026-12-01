@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="430" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+<text x="390.0" y="26" text-anchor="middle" font-size="15" font-weight="600" fill="#222">Tiempo de merge por nivel (50M)</text>
+<line x1="75" y1="355.0" x2="605" y2="355.0" stroke="#e6e6e6"/>
+<text x="67" y="359.0" text-anchor="end" fill="#555">0.00</text>
+<line x1="75" y1="295.0" x2="605" y2="295.0" stroke="#e6e6e6"/>
+<text x="67" y="299.0" text-anchor="end" fill="#555">1.20</text>
+<line x1="75" y1="235.0" x2="605" y2="235.0" stroke="#e6e6e6"/>
+<text x="67" y="239.0" text-anchor="end" fill="#555">2.40</text>
+<line x1="75" y1="175.0" x2="605" y2="175.0" stroke="#e6e6e6"/>
+<text x="67" y="179.0" text-anchor="end" fill="#555">3.60</text>
+<line x1="75" y1="115.0" x2="605" y2="115.0" stroke="#e6e6e6"/>
+<text x="67" y="119.0" text-anchor="end" fill="#555">4.80</text>
+<line x1="75" y1="55.0" x2="605" y2="55.0" stroke="#e6e6e6"/>
+<text x="67" y="59.0" text-anchor="end" fill="#555">6.00</text>
+<line x1="75" y1="55" x2="75" y2="355" stroke="#888"/>
+<line x1="75" y1="355" x2="605" y2="355" stroke="#888"/>
+<text x="340" y="395" text-anchor="middle" fill="#333">nivel del arbol</text>
+<text x="18" y="205" text-anchor="middle" fill="#333" transform="rotate(-90 18 205)">tiempo (s)</text>
+<rect x="79.8" y="55.0" width="35.5" height="300.0" fill="#4e79a7"><title>50M: 5.995</title></rect>
+<text x="99" y="375" text-anchor="middle" fill="#333">0</text>
+<rect x="128.0" y="64.5" width="35.5" height="290.5" fill="#4e79a7"><title>50M: 5.805</title></rect>
+<text x="147" y="375" text-anchor="middle" fill="#333">1</text>
+<rect x="176.2" y="91.5" width="35.5" height="263.5" fill="#4e79a7"><title>50M: 5.267</title></rect>
+<text x="195" y="375" text-anchor="middle" fill="#333">2</text>
+<rect x="224.4" y="126.8" width="35.5" height="228.2" fill="#4e79a7"><title>50M: 4.561</title></rect>
+<text x="244" y="375" text-anchor="middle" fill="#333">3</text>
+<rect x="272.5" y="206.0" width="35.5" height="149.0" fill="#4e79a7"><title>50M: 2.977</title></rect>
+<text x="292" y="375" text-anchor="middle" fill="#333">4</text>
+<rect x="320.7" y="254.3" width="35.5" height="100.7" fill="#4e79a7"><title>50M: 2.013</title></rect>
+<text x="340" y="375" text-anchor="middle" fill="#333">5</text>
+<rect x="368.9" y="265.4" width="35.5" height="89.6" fill="#4e79a7"><title>50M: 1.790</title></rect>
+<text x="388" y="375" text-anchor="middle" fill="#333">6</text>
+<rect x="417.1" y="276.8" width="35.5" height="78.2" fill="#4e79a7"><title>50M: 1.563</title></rect>
+<text x="436" y="375" text-anchor="middle" fill="#333">7</text>
+<rect x="465.3" y="283.3" width="35.5" height="71.7" fill="#4e79a7"><title>50M: 1.433</title></rect>
+<text x="485" y="375" text-anchor="middle" fill="#333">8</text>
+<rect x="513.5" y="284.5" width="35.5" height="70.5" fill="#4e79a7"><title>50M: 1.409</title></rect>
+<text x="533" y="375" text-anchor="middle" fill="#333">9</text>
+<rect x="561.6" y="285.8" width="35.5" height="69.2" fill="#4e79a7"><title>50M: 1.382</title></rect>
+<text x="581" y="375" text-anchor="middle" fill="#333">10</text>
+<rect x="625" y="58" width="12" height="12" fill="#4e79a7"/>
+<text x="643" y="69" fill="#333">50M</text>
+</svg>

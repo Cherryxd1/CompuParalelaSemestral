@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="430" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+<text x="390.0" y="26" text-anchor="middle" font-size="15" font-weight="600" fill="#222">Sub-fases del merge (build -DPROFILE)</text>
+<line x1="75" y1="355.0" x2="605" y2="355.0" stroke="#e6e6e6"/>
+<text x="67" y="359.0" text-anchor="end" fill="#555">0.00</text>
+<line x1="75" y1="295.0" x2="605" y2="295.0" stroke="#e6e6e6"/>
+<text x="67" y="299.0" text-anchor="end" fill="#555">5.62</text>
+<line x1="75" y1="235.0" x2="605" y2="235.0" stroke="#e6e6e6"/>
+<text x="67" y="239.0" text-anchor="end" fill="#555">11.24</text>
+<line x1="75" y1="175.0" x2="605" y2="175.0" stroke="#e6e6e6"/>
+<text x="67" y="179.0" text-anchor="end" fill="#555">16.86</text>
+<line x1="75" y1="115.0" x2="605" y2="115.0" stroke="#e6e6e6"/>
+<text x="67" y="119.0" text-anchor="end" fill="#555">22.48</text>
+<line x1="75" y1="55.0" x2="605" y2="55.0" stroke="#e6e6e6"/>
+<text x="67" y="59.0" text-anchor="end" fill="#555">28.10</text>
+<line x1="75" y1="55" x2="75" y2="355" stroke="#888"/>
+<line x1="75" y1="355" x2="605" y2="355" stroke="#888"/>
+<text x="340" y="395" text-anchor="middle" fill="#333">tiempo (s)</text>
+<text x="18" y="205" text-anchor="middle" fill="#333" transform="rotate(-90 18 205)">tiempo (s)</text>
+<rect x="101.5" y="352.4" width="48.8" height="2.6" fill="#4e79a7"><title>gap setup: 0.246</title></rect>
+<rect x="154.5" y="355.0" width="48.8" height="0.0" fill="#f28e2b"><title>binsearch: 0.001</title></rect>
+<rect x="207.5" y="318.9" width="48.8" height="36.1" fill="#e15759"><title>extension Ec.3: 3.378</title></rect>
+<rect x="260.5" y="347.4" width="48.8" height="7.6" fill="#76b7b2"><title>escritura: 0.709</title></rect>
+<text x="208" y="375" text-anchor="middle" fill="#333">10M</text>
+<rect x="366.5" y="335.4" width="48.8" height="19.6" fill="#4e79a7"><title>gap setup: 1.835</title></rect>
+<rect x="419.5" y="355.0" width="48.8" height="0.0" fill="#f28e2b"><title>binsearch: 0.004</title></rect>
+<rect x="472.5" y="55.0" width="48.8" height="300.0" fill="#e15759"><title>extension Ec.3: 28.102</title></rect>
+<rect x="525.5" y="311.5" width="48.8" height="43.5" fill="#76b7b2"><title>escritura: 4.073</title></rect>
+<text x="472" y="375" text-anchor="middle" fill="#333">50M</text>
+<rect x="625" y="58" width="12" height="12" fill="#4e79a7"/>
+<text x="643" y="69" fill="#333">gap setup</text>
+<rect x="625" y="76" width="12" height="12" fill="#f28e2b"/>
+<text x="643" y="87" fill="#333">binsearch</text>
+<rect x="625" y="94" width="12" height="12" fill="#e15759"/>
+<text x="643" y="105" fill="#333">extension Ec.3</text>
+<rect x="625" y="112" width="12" height="12" fill="#76b7b2"/>
+<text x="643" y="123" fill="#333">escritura</text>
+</svg>

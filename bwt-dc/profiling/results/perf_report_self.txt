@@ -1,0 +1,111 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 17K of event 'cpu-clock:u'
+# Event count (approx.): 4284750000
+#
+# Overhead  Command  Shared Object         Symbol                                                                                                                                                                                                                                                                   
+# ........  .......  ....................  .........................................................................................................................................................................................................................................................................
+#
+    63.81%  bwt      bwt                   [.] bwtdc::merge_seq(bwtdc::Ctx&, int, int, int, int, int)
+            |
+            ---bwtdc::merge_seq(bwtdc::Ctx&, int, int, int, int, int)
+               |          
+               |--33.37%--bwtdc::build_seq(bwtdc::Ctx&, int, int, int)
+               |          |          
+               |          |--25.29%--bwtdc::build_seq(bwtdc::Ctx&, int, int, int)
+               |          |          |          
+               |          |          |--20.09%--bwtdc::build_seq(bwtdc::Ctx&, int, int, int)
+               |          |          |          |          
+               |          |          |          |--15.40%--bwtdc::build_seq(bwtdc::Ctx&, int, int, int)
+               |          |          |          |          |          
+               |          |          |          |          |--11.41%--bwtdc::build_seq(bwtdc::Ctx&, int, int, int)
+               |          |          |          |          |          |          
+               |          |          |          |          |          |--7.60%--bwtdc::build_seq(bwtdc::Ctx&, int, int, int)
+               |          |          |          |          |          |          |          
+               |          |          |          |          |          |          |--3.88%--bwtdc::build_seq(bwtdc::Ctx&, int, int, int)
+               |          |          |          |          |          |          |          bwtdc::bwt_dc_seq(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, bwtdc::Params, bwtdc::Timings*)
+               |          |          |          |          |          |          |          main
+               |          |          |          |          |          |          |          __libc_start_call_main
+               |          |          |          |          |          |          |          __libc_start_main@@GLIBC_2.34
+               |          |          |          |          |          |          |          _start
+               |          |          |          |          |          |          |          
+               |          |          |          |          |          |           --3.72%--bwtdc::bwt_dc_seq(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, bwtdc::Params, bwtdc::Timings*)
+               |          |          |          |          |          |                     main
+               |          |          |          |          |          |                     __libc_start_call_main
+               |          |          |          |          |          |                     __libc_start_main@@GLIBC_2.34
+               |          |          |          |          |          |                     _start
+               |          |          |          |          |          |          
+               |          |          |          |          |           --3.81%--bwtdc::bwt_dc_seq(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, bwtdc::Params, bwtdc::Timings*)
+               |          |          |          |          |                     main
+               |          |          |          |          |                     __libc_start_call_main
+               |          |          |          |          |                     __libc_start_main@@GLIBC_2.34
+               |          |          |          |          |                     _start
+               |          |          |          |          |          
+               |          |          |          |           --3.99%--bwtdc::bwt_dc_seq(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, bwtdc::Params, bwtdc::Timings*)
+               |          |          |          |                     main
+               |          |          |          |                     __libc_start_call_main
+               |          |          |          |                     __libc_start_main@@GLIBC_2.34
+               |          |          |          |                     _start
+               |          |          |          |          
+               |          |          |           --4.69%--bwtdc::bwt_dc_seq(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, bwtdc::Params, bwtdc::Timings*)
+               |          |          |                     main
+               |          |          |                     __libc_start_call_main
+               |          |          |                     __libc_start_main@@GLIBC_2.34
+               |          |          |                     _start
+               |          |          |          
+               |          |           --5.20%--bwtdc::bwt_dc_seq(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, bwtdc::Params, bwtdc::Timings*)
+               |          |                     main
+               |          |                     __libc_start_call_main
+               |          |                     __libc_start_main@@GLIBC_2.34
+               |          |                     _start
+               |          |          
+               |           --8.09%--bwtdc::bwt_dc_seq(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, bwtdc::Params, bwtdc::Timings*)
+               |                     main
+               |                     __libc_start_call_main
+               |                     __libc_start_main@@GLIBC_2.34
+               |                     _start
+               |          
+                --30.44%--bwtdc::bwt_dc_seq(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, bwtdc::Params, bwtdc::Timings*)
+                          main
+                          __libc_start_call_main
+                          __libc_start_main@@GLIBC_2.34
+                          _start
+
+    26.25%  bwt      bwt                   [.] void std::__introsort_loop<int*, long, __gnu_cxx::__ops::_Iter_comp_iter<bwtdc::leaf_seq(bwtdc::Ctx&, int, int, int)::{lambda(int, int)#1}> >(int*, int*, long, __gnu_cxx::__ops::_Iter_comp_iter<bwtdc::leaf_seq(bwtdc::Ctx&, int, int, int)::{lambda(int, int)#1}>)
+            |
+            ---void std::__introsort_loop<int*, long, __gnu_cxx::__ops::_Iter_comp_iter<bwtdc::leaf_seq(bwtdc::Ctx&, int, int, int)::{lambda(int, int)#1}> >(int*, int*, long, __gnu_cxx::__ops::_Iter_comp_iter<bwtdc::leaf_seq(bwtdc::Ctx&, int, int, int)::{lambda(int, int)#1}>)
+
+     8.95%  bwt      bwt                   [.] bwtdc::build_seq(bwtdc::Ctx&, int, int, int)
+            |
+            ---bwtdc::build_seq(bwtdc::Ctx&, int, int, int)
+               bwtdc::build_seq(bwtdc::Ctx&, int, int, int)
+               bwtdc::build_seq(bwtdc::Ctx&, int, int, int)
+               bwtdc::build_seq(bwtdc::Ctx&, int, int, int)
+               bwtdc::build_seq(bwtdc::Ctx&, int, int, int)
+               bwtdc::build_seq(bwtdc::Ctx&, int, int, int)
+               bwtdc::build_seq(bwtdc::Ctx&, int, int, int)
+               bwtdc::build_seq(bwtdc::Ctx&, int, int, int)
+               bwtdc::bwt_dc_seq(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, bwtdc::Params, bwtdc::Timings*)
+               main
+               __libc_start_call_main
+               __libc_start_main@@GLIBC_2.34
+               _start
+
+     0.34%  bwt      libc.so.6             [.] __memset_avx2_unaligned_erms
+     0.24%  bwt      bwt                   [.] bwtdc::encode(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&)
+     0.19%  bwt      bwt                   [.] std::vector<int, std::allocator<int> >::_M_fill_assign(unsigned long, int const&)
+     0.17%  bwt      bwt                   [.] bwtdc::bwt_dc_seq(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&, bwtdc::Params, bwtdc::Timings*)
+     0.02%  bwt      bwt                   [.] void std::__insertion_sort<int*, __gnu_cxx::__ops::_Iter_comp_iter<bwtdc::leaf_seq(bwtdc::Ctx&, int, int, int)::{lambda(int, int)#1}> >(int*, int*, __gnu_cxx::__ops::_Iter_comp_iter<bwtdc::leaf_seq(bwtdc::Ctx&, int, int, int)::{lambda(int, int)#1}>)
+     0.01%  bwt      bwt                   [.] memset@plt
+     0.01%  bwt      ld-linux-x86-64.so.2  [.] strcmp
+     0.01%  bwt      libc.so.6             [.] __memmove_avx_unaligned_erms
+     0.01%  bwt      libc.so.6             [.] clock_gettime@@GLIBC_2.17
+     0.01%  bwt      libstdc++.so.6.0.33   [.] std::chrono::_V2::steady_clock::now()
+
+
+#
+# (Cannot load tips.txt file, please install perf!)
+#

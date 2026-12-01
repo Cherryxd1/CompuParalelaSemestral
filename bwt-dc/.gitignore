@@ -2,8 +2,12 @@
 /bwt
 /bwt_prof
 *.csv
+!profiling/results/*.csv
 data/
 build/
-profiling/results/
 # Tooling
 .atl/
+
+# The profiling campaign publishes its own evidence on purpose: the reports,
+# their figures and the derived tables under profiling/results/ are tracked.
+# Only binaries and the raw datasets above stay out.

@@ -1,0 +1,9 @@
+fecha:      2026-12-01T19:29:46-03:00
+commit:     5b0815a
+kernel:     5.15.153.1-microsoft-standard-WSL2
+cpu:        12th Gen Intel(R) Core(TM) i7-1255U
+nproc:      12
+pin_mode:   pack  pin_base=0
+leaf/grain: 32768/16384
+datasets:   10M 50M   P: 1 2 4 8 12   reps=5 prof_reps=3
+compilador: g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0

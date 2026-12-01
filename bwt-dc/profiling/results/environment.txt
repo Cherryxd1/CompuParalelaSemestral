@@ -1,0 +1,19 @@
+# Environment and reproducibility metadata
+date_utc: 2026-11-26T13:59:05Z
+commit: 59a3e3f2a431e7d2f53f369d819739214458b0eb
+commit_short: 59a3e3f
+branch: profiling
+kernel: Linux 5.15.153.1-microsoft-standard-WSL2 x86_64
+gxx: g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+nproc: 12
+cpu: 12th Gen Intel(R) Core(TM) i7-1255U
+threads_per_core: 2
+cores_per_socket: 6
+mem_total: 11Gi
+flags_normal: g++ -O3 -march=native -std=c++17 -Wall -Wextra -fopenmp -Isrc src/main.cpp -o bwt
+flags_profile: g++ -O3 -march=native -std=c++17 -Wall -Wextra -fopenmp -Isrc -DPROFILE src/main.cpp -o bwt_prof
+params: leaf=32768 grain=16384 task_cutoff=262144 blocks_per_thread=8
+affinity: OMP_PROC_BIND=close OMP_PLACES=cores
+datasets: data/dna_10M (10000000 bytes), data/dna_50M (50000000 bytes)
+reps: 1 warmup discarded + 5 timed; median/min/max
+timer_overhead: see timer_overhead.txt

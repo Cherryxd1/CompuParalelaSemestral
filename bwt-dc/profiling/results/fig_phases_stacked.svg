@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="430" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+<text x="390.0" y="26" text-anchor="middle" font-size="15" font-weight="600" fill="#222">Fases del programa secuencial (build limpio)</text>
+<line x1="75" y1="355.0" x2="605" y2="355.0" stroke="#e6e6e6"/>
+<text x="67" y="359.0" text-anchor="end" fill="#555">0.00</text>
+<line x1="75" y1="295.0" x2="605" y2="295.0" stroke="#e6e6e6"/>
+<text x="67" y="299.0" text-anchor="end" fill="#555">9.71</text>
+<line x1="75" y1="235.0" x2="605" y2="235.0" stroke="#e6e6e6"/>
+<text x="67" y="239.0" text-anchor="end" fill="#555">19.43</text>
+<line x1="75" y1="175.0" x2="605" y2="175.0" stroke="#e6e6e6"/>
+<text x="67" y="179.0" text-anchor="end" fill="#555">29.14</text>
+<line x1="75" y1="115.0" x2="605" y2="115.0" stroke="#e6e6e6"/>
+<text x="67" y="119.0" text-anchor="end" fill="#555">38.86</text>
+<line x1="75" y1="55.0" x2="605" y2="55.0" stroke="#e6e6e6"/>
+<text x="67" y="59.0" text-anchor="end" fill="#555">48.57</text>
+<line x1="75" y1="55" x2="75" y2="355" stroke="#888"/>
+<line x1="75" y1="355" x2="605" y2="355" stroke="#888"/>
+<text x="340" y="395" text-anchor="middle" fill="#333">tiempo (s)</text>
+<text x="18" y="205" text-anchor="middle" fill="#333" transform="rotate(-90 18 205)">tiempo (s)</text>
+<rect x="101.5" y="354.6" width="79.5" height="0.4" fill="#4e79a7"><title>setup: 0.066</title></rect>
+<rect x="101.5" y="337.6" width="79.5" height="17.0" fill="#f28e2b"><title>hojas: 2.746</title></rect>
+<rect x="101.5" y="312.2" width="79.5" height="25.5" fill="#e15759"><title>merge: 4.121</title></rect>
+<rect x="101.5" y="312.1" width="79.5" height="0.1" fill="#76b7b2"><title>finish: 0.016</title></rect>
+<text x="141" y="375" text-anchor="middle" fill="#333">10M</text>
+<rect x="234.0" y="354.1" width="79.5" height="0.9" fill="#4e79a7"><title>setup: 0.147</title></rect>
+<rect x="234.0" y="321.0" width="79.5" height="33.1" fill="#f28e2b"><title>hojas: 5.353</title></rect>
+<rect x="234.0" y="254.5" width="79.5" height="66.5" fill="#e15759"><title>merge: 10.775</title></rect>
+<rect x="234.0" y="254.3" width="79.5" height="0.1" fill="#76b7b2"><title>finish: 0.024</title></rect>
+<text x="274" y="375" text-anchor="middle" fill="#333">20M</text>
+<rect x="366.5" y="353.8" width="79.5" height="1.2" fill="#4e79a7"><title>setup: 0.198</title></rect>
+<rect x="366.5" y="302.5" width="79.5" height="51.3" fill="#f28e2b"><title>hojas: 8.298</title></rect>
+<rect x="366.5" y="194.4" width="79.5" height="108.1" fill="#e15759"><title>merge: 17.510</title></rect>
+<rect x="366.5" y="194.2" width="79.5" height="0.2" fill="#76b7b2"><title>finish: 0.036</title></rect>
+<text x="406" y="375" text-anchor="middle" fill="#333">30M</text>
+<rect x="499.0" y="352.8" width="79.5" height="2.2" fill="#4e79a7"><title>setup: 0.356</title></rect>
+<rect x="499.0" y="267.5" width="79.5" height="85.3" fill="#f28e2b"><title>hojas: 13.817</title></rect>
+<rect x="499.0" y="55.4" width="79.5" height="212.1" fill="#e15759"><title>merge: 34.340</title></rect>
+<rect x="499.0" y="55.0" width="79.5" height="0.4" fill="#76b7b2"><title>finish: 0.061</title></rect>
+<text x="539" y="375" text-anchor="middle" fill="#333">50M</text>
+<rect x="625" y="58" width="12" height="12" fill="#4e79a7"/>
+<text x="643" y="69" fill="#333">setup</text>
+<rect x="625" y="76" width="12" height="12" fill="#f28e2b"/>
+<text x="643" y="87" fill="#333">hojas</text>
+<rect x="625" y="94" width="12" height="12" fill="#e15759"/>
+<text x="643" y="105" fill="#333">merge</text>
+<rect x="625" y="112" width="12" height="12" fill="#76b7b2"/>
+<text x="643" y="123" fill="#333">finish</text>
+</svg>

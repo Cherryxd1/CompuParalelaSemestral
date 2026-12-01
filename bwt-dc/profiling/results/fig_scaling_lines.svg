@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="430" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+<text x="390.0" y="26" text-anchor="middle" font-size="15" font-weight="600" fill="#222">Escalado del tiempo por fase</text>
+<line x1="80" y1="355.0" x2="605" y2="355.0" stroke="#e6e6e6"/>
+<text x="72" y="359.0" text-anchor="end" fill="#555">0.00</text>
+<line x1="80" y1="295.0" x2="605" y2="295.0" stroke="#e6e6e6"/>
+<text x="72" y="299.0" text-anchor="end" fill="#555">9.73</text>
+<line x1="80" y1="235.0" x2="605" y2="235.0" stroke="#e6e6e6"/>
+<text x="72" y="239.0" text-anchor="end" fill="#555">19.46</text>
+<line x1="80" y1="175.0" x2="605" y2="175.0" stroke="#e6e6e6"/>
+<text x="72" y="179.0" text-anchor="end" fill="#555">29.19</text>
+<line x1="80" y1="115.0" x2="605" y2="115.0" stroke="#e6e6e6"/>
+<text x="72" y="119.0" text-anchor="end" fill="#555">38.91</text>
+<line x1="80" y1="55.0" x2="605" y2="55.0" stroke="#e6e6e6"/>
+<text x="72" y="59.0" text-anchor="end" fill="#555">48.64</text>
+<line x1="80" y1="55" x2="80" y2="355" stroke="#888"/>
+<line x1="80" y1="355" x2="605" y2="355" stroke="#888"/>
+<text x="342" y="395" text-anchor="middle" fill="#333">n (bytes)</text>
+<text x="18" y="205" text-anchor="middle" fill="#333" transform="rotate(-90 18 205)">tiempo (s)</text>
+<text x="80" y="375" text-anchor="middle" fill="#333">10M</text>
+<text x="211" y="375" text-anchor="middle" fill="#333">20M</text>
+<text x="342" y="375" text-anchor="middle" fill="#333">30M</text>
+<text x="605" y="375" text-anchor="middle" fill="#333">50M</text>
+<polyline points="80.0,311.9 211.2,254.7 342.5,194.2 605.0,55.0" fill="none" stroke="#4e79a7" stroke-width="2.2"/>
+<circle cx="80.0" cy="311.9" r="3.5" fill="#4e79a7"><title>total: 6.996</title></circle>
+<circle cx="211.2" cy="254.7" r="3.5" fill="#4e79a7"><title>total: 16.268</title></circle>
+<circle cx="342.5" cy="194.2" r="3.5" fill="#4e79a7"><title>total: 26.070</title></circle>
+<circle cx="605.0" cy="55.0" r="3.5" fill="#4e79a7"><title>total: 48.643</title></circle>
+<polyline points="80.0,338.1 211.2,322.0 342.5,303.8 605.0,269.8" fill="none" stroke="#f28e2b" stroke-width="2.2"/>
+<circle cx="80.0" cy="338.1" r="3.5" fill="#f28e2b"><title>hojas: 2.746</title></circle>
+<circle cx="211.2" cy="322.0" r="3.5" fill="#f28e2b"><title>hojas: 5.353</title></circle>
+<circle cx="342.5" cy="303.8" r="3.5" fill="#f28e2b"><title>hojas: 8.298</title></circle>
+<circle cx="605.0" cy="269.8" r="3.5" fill="#f28e2b"><title>hojas: 13.817</title></circle>
+<polyline points="80.0,329.6 211.2,288.5 342.5,247.0 605.0,143.2" fill="none" stroke="#e15759" stroke-width="2.2"/>
+<circle cx="80.0" cy="329.6" r="3.5" fill="#e15759"><title>merge: 4.121</title></circle>
+<circle cx="211.2" cy="288.5" r="3.5" fill="#e15759"><title>merge: 10.775</title></circle>
+<circle cx="342.5" cy="247.0" r="3.5" fill="#e15759"><title>merge: 17.510</title></circle>
+<circle cx="605.0" cy="143.2" r="3.5" fill="#e15759"><title>merge: 34.340</title></circle>
+<rect x="625" y="58" width="12" height="12" fill="#4e79a7"/>
+<text x="643" y="69" fill="#333">total</text>
+<rect x="625" y="76" width="12" height="12" fill="#f28e2b"/>
+<text x="643" y="87" fill="#333">hojas</text>
+<rect x="625" y="94" width="12" height="12" fill="#e15759"/>
+<text x="643" y="105" fill="#333">merge</text>
+</svg>

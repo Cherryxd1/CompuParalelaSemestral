@@ -1,0 +1,3 @@
+timing,dc,0.074550,4.342910,0.014335,1.527088,2.815703,0.757962
+[ perf record: Woken up 8 times to write data ]
+[ perf record: Captured and wrote 1.800 MB /tmp/perf_bwt.data (17139 samples) ]

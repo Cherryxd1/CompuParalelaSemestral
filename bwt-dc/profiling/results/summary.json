@@ -1,0 +1,144 @@
+{
+  "clean": {
+    "gen:200000:4|dc|0": {
+      "n": 1,
+      "median_s": 0.040719,
+      "min_s": 0.040719,
+      "max_s": 0.040719,
+      "rss_median_mib": 8.828125,
+      "rss_max_mib": 8.828125
+    },
+    "gen:200000:4|par|1": {
+      "n": 1,
+      "median_s": 0.040799,
+      "min_s": 0.040799,
+      "max_s": 0.040799,
+      "rss_median_mib": 8.8515625,
+      "rss_max_mib": 8.8515625
+    },
+    "gen:200000:4|par|4": {
+      "n": 1,
+      "median_s": 0.042122,
+      "min_s": 0.042122,
+      "max_s": 0.042122,
+      "rss_median_mib": 8.85546875,
+      "rss_max_mib": 8.85546875
+    }
+  },
+  "sequential": {
+    "gen:200000:4": {
+      "Preparaci\u00f3n (encode/reserva)": 0.001393,
+      "Hojas (ordenar + BWT)": 0.030342,
+      "Fusi\u00f3n total": 0.009141,
+      "  \u00b7 gap setup (occ+C_L+inv+zero)": 0.000586,
+      "  \u00b7 b\u00fasqueda binaria inicial": 4e-06,
+      "  \u00b7 extensi\u00f3n Ec.3": 0.006033,
+      "  \u00b7 escritura (interleave)": 0.002512,
+      "Finalizaci\u00f3n": 0.000191,
+      "Total (wall, algoritmo)": 0.041227,
+      "sum_phases": 0.04106799999999999,
+      "diff_sum_total": -0.00015900000000000636,
+      "build": 0.039484,
+      "leaf_plus_merge": 0.039483000000000004,
+      "diff_build": -9.999999999940612e-07,
+      "merge_parts": 0.009135,
+      "diff_merge": -5.999999999999062e-06
+    }
+  },
+  "levels": {
+    "gen:200000:4": [
+      {
+        "level": 0,
+        "merges": 1.0,
+        "avg_span": 200001.0,
+        "chars": 200001.0,
+        "time": 0.003099,
+        "pct": 33.9084
+      },
+      {
+        "level": 1,
+        "merges": 2.0,
+        "avg_span": 100000.5,
+        "chars": 200001.0,
+        "time": 0.002973,
+        "pct": 32.522
+      },
+      {
+        "level": 2,
+        "merges": 4.0,
+        "avg_span": 50000.25,
+        "chars": 200001.0,
+        "time": 0.003069,
+        "pct": 33.5713
+      }
+    ]
+  },
+  "freq": {
+    "gen:200000:4": {
+      "leaves": 8.0,
+      "merges": 7.0,
+      "gt": 0.0,
+      "le": 7.0
+    }
+  },
+  "cmp": {
+    "gen:200000:4": {
+      "calls": 3528925.0,
+      "chars": 14644822.0,
+      "avg": 4.149938579029024,
+      "max": 16.0,
+      "bterm_evals": 299996.0,
+      "bterm_true": 19792.0,
+      "bterm_true_pct": 6.597421298950652
+    }
+  },
+  "amdahl": {
+    "gen:200000:4|1": {
+      "prep": 0.001461,
+      "prefix": 7.1e-05,
+      "finish": 0.000175,
+      "tdc_prof": 0.041227,
+      "f": 0.04140490455284159
+    },
+    "gen:200000:4|12": {
+      "prep": 0.001538,
+      "prefix": 0.000108,
+      "finish": 0.000306,
+      "tdc_prof": 0.041227,
+      "f": 0.04734761200184345
+    }
+  },
+  "speed": {
+    "gen:200000:4|1": {
+      "tdc": 0.040719,
+      "tpar": 0.040799,
+      "S": 0.9980391676266575,
+      "e": null
+    },
+    "gen:200000:4|2": {
+      "tdc": 0.040719,
+      "tpar": null,
+      "S": null,
+      "e": null
+    },
+    "gen:200000:4|4": {
+      "tdc": 0.040719,
+      "tpar": 0.042122,
+      "S": 0.9666919899340012,
+      "e": 1.0459408793601677
+    },
+    "gen:200000:4|8": {
+      "tdc": 0.040719,
+      "tpar": null,
+      "S": null,
+      "e": null
+    },
+    "gen:200000:4|12": {
+      "tdc": 0.040719,
+      "tpar": null,
+      "S": null,
+      "e": null
+    }
+  },
+  "anomalies": []
+}
