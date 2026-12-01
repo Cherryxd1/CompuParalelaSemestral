@@ -9,8 +9,14 @@
 #     is NEVER used for the absolute phase table.
 #
 # Protocol: 1 warmup discarded + N timed runs per dataset; dataset order alternates
-# each rep; affinity fixed with OMP_PROC_BIND=close OMP_PLACES=cores; peak RSS from
-# /usr/bin/time -v. Sequential path (dc) only.
+# each rep; the process is pinned with `taskset -c PIN_CPU` (see note below); peak
+# RSS from /usr/bin/time -v. Sequential path (dc) only.
+#
+# Pinning note (WSL2): lscpu -e exposes no MAXMHZ and /sys/.../cpufreq is absent, so
+# the real P/E topology and per-core frequency are not visible. We therefore cannot
+# select a P-core by frequency; we pin to a fixed logical CPU to stop migration,
+# which is the largest controllable source of run-to-run variance. Limitation is
+# reported as such in the report.
 #
 # Outputs:
 #   profiling/results/seq_clean.csv   (CLEAN build, unbiased phases + wall + RSS)
@@ -31,6 +37,15 @@ PROF_REPS=${PROF_REPS:-3}
 read -ra CLEAN_ARR <<< "$CLEAN_DS"
 read -ra PROF_ARR <<< "$PROF_DS"
 
+# CPU pinning. WSL2 exposes neither lscpu MAXMHZ nor /sys cpufreq, so we cannot
+# select a P-core by frequency; we pin to a fixed logical CPU so the sequential
+# run never migrates, which removes the largest source of session-to-session
+# variance. Override with PIN_CPU=<n>.
+PIN_CPU=${PIN_CPU:-0}
+TASKSET=""
+if command -v taskset >/dev/null 2>&1; then TASKSET="taskset -c $PIN_CPU"; fi
+echo "pinning: ${TASKSET:-none (taskset not found)}  PIN_CPU=$PIN_CPU"
+
 CLEAN_OUT=profiling/results/seq_clean.csv
 PROF_OUT=profiling/results/seq_prof.csv
 LEV_OUT=profiling/results/seq_levels.csv
@@ -47,7 +62,7 @@ trap 'rm -rf "$TMPD"' EXIT
 
 clean_run() {  # $1=ds $2=rep
     local ds=$1 rep=$2 sec phase rss
-    /usr/bin/time -v ./bwt run dc "data/dna_$ds" 0 "$LEAF" "$GRAIN" \
+    /usr/bin/time -v $TASKSET ./bwt run dc "data/dna_$ds" 0 "$LEAF" "$GRAIN" \
         >"$TMPD/o" 2>"$TMPD/e"
     sec=$(awk -F, 'NR==1{print $6}' "$TMPD/o")
     phase=$(grep '^timing,dc,' "$TMPD/e" | head -1 | cut -d, -f3-8)
@@ -60,7 +75,7 @@ clean_run() {  # $1=ds $2=rep
 
 prof_run() {  # $1=ds $2=rep
     local ds=$1 rep=$2 prof body
-    ./bwt_prof prof dc "data/dna_$ds" 0 "$LEAF" "$GRAIN" >"$TMPD/o" 2>/dev/null
+    $TASKSET ./bwt_prof prof dc "data/dna_$ds" 0 "$LEAF" "$GRAIN" >"$TMPD/o" 2>/dev/null
     if [ "$rep" = "0" ]; then
         echo "  prof  $ds warmup done"
         return

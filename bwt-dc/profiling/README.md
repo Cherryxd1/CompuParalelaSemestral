@@ -37,7 +37,12 @@ cmp out_np.bwt out_p.bwt
 - Datasets: `data/dna_10M`, `data/dna_50M`.
 - Parameters: leaf=32768, grain=16384, task_cutoff=262144, blocks_per_thread=8.
 - 1 warmup discarded + 5 timed runs per config; report median, min, max.
-- Affinity: `OMP_PROC_BIND=close`, `OMP_PLACES=cores`.
+- Affinity: `taskset -c PIN_CPU` (default `PIN_CPU=0`) pins the process to one
+  logical CPU so it cannot migrate. `OMP_PROC_BIND=close`/`OMP_PLACES=cores` stay
+  exported for the OpenMP runs, but they do not affect the sequential `dc` path.
+- Limitation (WSL2): `lscpu -e` exposes no MAXMHZ and `/sys/.../cpufreq` is absent,
+  so the real P/E topology and per-core frequency are not observable. A P-core
+  cannot be selected by frequency; the pin only removes migration variance.
 - Config order alternates (ascending on odd reps, descending on even reps).
 - Timings use `steady_clock` inside the program; load is excluded.
 - Peak RSS from `/usr/bin/time -v`.
@@ -45,6 +50,14 @@ cmp out_np.bwt out_p.bwt
 ## Scripts
 
 ```bash
+# Sequential profile campaign (CLEAN build for phases + PROFILE build for
+# merge sub-phases, counters and per-level tree distribution)
+bash profiling/run_seq_profile.sh
+# -> profiling/results/seq_clean.csv
+# -> profiling/results/seq_prof.csv
+# -> profiling/results/seq_levels.csv
+# then: python3 profiling/aggregate_seq.py  (tables + SVG figures + HTML)
+
 # Clean timings (normal build): dc + par P=1,2,4,8,12 on 10M/50M
 bash profiling/run_clean_timings.sh
 # -> profiling/results/clean_timings_raw.csv
