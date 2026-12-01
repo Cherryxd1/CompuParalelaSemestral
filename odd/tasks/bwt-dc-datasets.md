@@ -24,7 +24,7 @@ Objetivo: generar datasets de distintos tamaños a partir del DNA real (`data/dn
 - T3 [S6] `.gitignore` para `data/dna_*` — route: inline — status: done
 - T4 [S7] Correr bench mediano (50M), 3 reps, documentar — route: inline — status: running (background)
 - T5 [S3,S8] Configurar WSL 12 GB (`.wslconfig` + `wsl --shutdown`) — requiere accion del usuario — route: inline — status: pending
-- T6 [S8] Correr bench grande (385M) con WSL 12 GB — route: inline — status: pending
+- T6 [S8] Correr bench grande (385M) con WSL 12 GB - route: inline - status: failed - resultado: OOM incluso con 12 GB. El esqueleto didactico necesita ~10 GB para 385 MB y el pico supera los 12 GB (OOM killer mato ./bwt run dc). Ver T6b para el maximo que cabe.
 - T7 [S9] Actualizar paper + task doc + commit — route: inline — status: pending
 
 ## Log

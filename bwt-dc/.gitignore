@@ -1,7 +1,9 @@
 # Binaries and local data (never commit)
 /bwt
+/bwt_prof
 *.csv
 data/
 build/
+profiling/results/
 # Tooling
 .atl/

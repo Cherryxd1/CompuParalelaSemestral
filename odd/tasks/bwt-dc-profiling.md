@@ -30,8 +30,10 @@ Entorno de medida: WSL2 Ubuntu 24.04, g++ 13.3.0, 12 CPUs (i7-1255U, 6c/12t), 11
 
 - T1 [S1,S4,S5,S6] Escribir instrumentación `-DPROFILE` en headers + comando `prof`. route: inline. status: done
 - T2 [S1,S9] Makefile: target `bwt_prof` sin tocar `bwt`. route: inline. status: done
-- T3 [S2,S3] Build normal + prof; `bwt verify` 10M/50M; volcado BWT y `cmp` (dc y par). route: inline + verify. status: pending
-- T4 [S10] Medir sobrecosto del cronómetro (steady_clock vacío x N). route: inline. status: pending
+- T3 [S2,S3] Build normal + prof; `bwt verify` 10M/50M; volcado BWT y `cmp` (dc y par). route: inline + verify. status: done
+  — evidencia: `bwt check` ALL OK (normal y prof); `bwt verify` dc/par/parsm OK en 10M y 50M; `cmp` IDENTICAL en dc 10M/50M, par 10M P=4/P=12, par 50M P=8.
+- T4 [S10] Medir sobrecosto del cronómetro (steady_clock vacío x N). route: inline. status: done
+  — evidencia: `profiling/results/timer_overhead.txt`: 20.88 ns/llamada, 43.56 ns/par (N=10^7, baseline 2.21 ns).
 - T5 [S4,S5,S6] Campaña PROFILE (dc 10M/50M; par P=1,12 10M/50M) 1 warmup + 5 reps. route: delegated. status: pending
 - T6 [S7] Campaña tiempos limpios (dc + par P=1..12, 10M/50M) 1 warmup + 5 reps + RSS. route: delegated. status: pending
 - T7 [S8] perf record -g dc 10M (sin PROFILE) top 10; o declarar no medible. route: delegated. status: pending
