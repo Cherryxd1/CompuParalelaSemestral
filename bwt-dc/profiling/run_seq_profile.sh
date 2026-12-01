@@ -27,6 +27,10 @@ PROF_DS=${PROF_DS:-"10M 50M"}
 CLEAN_REPS=${CLEAN_REPS:-5}
 PROF_REPS=${PROF_REPS:-3}
 
+# Real arrays: a scalar string breaks ${ARR[$i]} under `set -u`.
+read -ra CLEAN_ARR <<< "$CLEAN_DS"
+read -ra PROF_ARR <<< "$PROF_DS"
+
 CLEAN_OUT=profiling/results/seq_clean.csv
 PROF_OUT=profiling/results/seq_prof.csv
 LEV_OUT=profiling/results/seq_levels.csv
@@ -71,25 +75,25 @@ prof_run() {  # $1=ds $2=rep
 }
 
 echo "== CLEAN warmup =="
-for ds in $CLEAN_DS; do clean_run "$ds" 0; done
+for ds in "${CLEAN_ARR[@]}"; do clean_run "$ds" 0; done
 
 echo "== CLEAN timed ($CLEAN_REPS reps) =="
 for rep in $(seq 1 "$CLEAN_REPS"); do
     if [ $((rep % 2)) -eq 1 ]; then
-        order=($CLEAN_DS)
+        order=("${CLEAN_ARR[@]}")
     else
         order=()
-        for ((i = ${#CLEAN_DS[@]} - 1; i >= 0; i--)); do order+=("${CLEAN_DS[$i]}"); done
+        for ((i = ${#CLEAN_ARR[@]} - 1; i >= 0; i--)); do order+=("${CLEAN_ARR[$i]}"); done
     fi
     for ds in "${order[@]}"; do clean_run "$ds" "$rep"; done
 done
 
 echo "== PROFILE warmup =="
-for ds in $PROF_DS; do prof_run "$ds" 0; done
+for ds in "${PROF_ARR[@]}"; do prof_run "$ds" 0; done
 
 echo "== PROFILE timed ($PROF_REPS reps) =="
 for rep in $(seq 1 "$PROF_REPS"); do
-    for ds in $PROF_DS; do prof_run "$ds" "$rep"; done
+    for ds in "${PROF_ARR[@]}"; do prof_run "$ds" "$rep"; done
 done
 
 echo "== DONE =="
