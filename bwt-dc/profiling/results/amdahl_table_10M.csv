@@ -1,6 +1,6 @@
-P,T_par,spread_pct,S_dc,S_par1,E,karp_flatt,overhead,S_over_cap,amdahl_m1,m2_nominal,m2_peff,flags
-1,6.966,6.2,1.02,1.00,1.02,n/a,-0.12,1.02,1.00,1.01,1.01,
-2,4.164,10.1,1.70,1.67,0.85,0.196,0.62,0.98,1.98,1.99,1.74,dispersi贸n 10 %
-4,2.803,18.2,2.53,2.48,0.63,0.203,1.03,0.85,3.86,3.76,2.88,dispersi贸n 18 %
-8,2.192,12.6,3.23,3.18,0.40,0.217,1.31,0.92,7.39,6.45,3.34,dispersi贸n 13 %
-12,1.765,22.0,4.02,3.95,0.33,0.185,1.17,0.99,10.63,8.44,3.79,dispersi贸n 22 %
+P,T_par,spread_pct,S_dc,S_lo,S_hi,E,karp_flatt,overhead,S_over_cap,bound,amdahl_m1,m2_peff,flags
+1,6.96593,6.22692,1.0177,0.977575,1.03977,1.0177,n/a,-0.123278,1.0177,1,1,1.61449,brecha dentro del ruido; cota por span omitida: otra sesi髇
+2,4.16446,10.1113,1.70231,1.62225,1.79524,0.851157,0.195663,0.61985,0.977613,1.7413,1.97056,2.78039,dispersi髇 10 %; brecha dentro del ruido; cota por span omitida: otra sesi髇
+4,2.80338,18.2475,2.52881,2.23205,2.66056,0.632202,0.203256,1.03108,0.852748,2.96548,3.8284,4.53092,dispersi髇 18 %; 15 % bajo la cota; cota por span omitida: otra sesi髇
+8,2.19221,12.6434,3.23382,3.08688,3.51057,0.404227,0.216805,1.30606,0.92342,3.502,7.24255,5.26183,dispersi髇 13 %; brecha dentro del ruido; cota por span omitida: otra sesi髇
+12,1.76465,22.0311,4.01736,3.34775,4.10058,0.33478,0.185445,1.17388,0.993243,4.04469,10.3062,5.88074,dispersi髇 22 %; brecha dentro del ruido; cota por span omitida: otra sesi髇
