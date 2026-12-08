@@ -44,6 +44,10 @@ cmp out_np.bwt out_p.bwt
   so the real P/E topology and per-core frequency are not observable. A P-core
   cannot be selected by frequency; the pin only removes migration variance.
 - Config order alternates (ascending on odd reps, descending on even reps).
+- CLEAN and PROFILE builds are interleaved per dataset and repetition. Running
+  every clean rep first and every `-DPROFILE` rep afterwards measures the second
+  phase on an already hot machine, which made the profile look 40-60 % more
+  expensive; a direct same-state A/B puts the instrumentation at 2 %.
 - Timings use `steady_clock` inside the program; load is excluded.
 - Peak RSS from `/usr/bin/time -v`.
 

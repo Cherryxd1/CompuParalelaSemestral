@@ -71,14 +71,14 @@ La extensión procesa exactamente la mitad de los caracteres de la fusión en CA
 |---|---|---|
 | f_s declarado = (setup+finish)/T_dc | 0.0149 | lo que NO escala por ser preparación/finalización |
 | S_max declarado = 1/f_s | 66.9 | cota superior si el resto escalara perfecto |
-| f_s medido (mediana de Karp-Flatt) | 0.199 | lo que la medición implica, con T_par(1) como base |
-| 1/f_s medido (extrapolación de Amdahl, no cota operativa) | 5.01 | cota que impone el comportamiento observado si f_s fuera constante |
+| f_s medido (mediana de Karp-Flatt) | 0.181 | lo que la medición implica, con T_par(1) como base |
+| 1/f_s medido (extrapolación de Amdahl, no cota operativa) | 5.53 | cota que impone el comportamiento observado si f_s fuera constante |
 | fracción serial equivalente de la capacidad 1/capacidad(P_max) | 0.247 | cota que impone la máquina, no el algoritmo |
 | capacidad(P_max) (núcleos-P equivalentes) | 4.04 | denominador honesto de la eficiencia |
 
-El f_s declarado y el medido difieren 13.4×: la Ley de Amdahl no está refutada, lo que estaba mal era el f_s. Con f_s = (setup+finish)/T_dc Amdahl predice 67× y se miden 3.95× con base par(1) (4.02× con base dc; la diferencia es el sobrecosto de par(1)). Ese contraste es el argumento del informe, no una tabla de modelo.
+El f_s declarado y el medido difieren 12.1×: la Ley de Amdahl no está refutada, lo que estaba mal era el f_s. Con f_s = (setup+finish)/T_dc Amdahl predice 67× y se miden 4.47× con base par(1) (4.23× con base dc; la diferencia es el sobrecosto de par(1)). Ese contraste es el argumento del informe, no una tabla de modelo.
 
-El f_s medido (0.199) y el equivalente de la capacidad (0.247) difieren 1.24×. No son el mismo objeto: el primero es el término serial de un ajuste de UN parámetro y el segundo es el límite de la máquina. La diferencia es la firma de que el término serial crece con P (ver el prefijo de la Etapa 2), algo que la forma clásica de Amdahl no puede representar.
+El f_s medido (0.181) y el equivalente de la capacidad (0.247) difieren 1.37×. No son el mismo objeto: el primero es el término serial de un ajuste de UN parámetro y el segundo es el límite de la máquina. La diferencia es la firma de que el término serial crece con P (ver el prefijo de la Etapa 2), algo que la forma clásica de Amdahl no puede representar.
 
 
 ### 4. Modelo 2 (ruta crítica del árbol)
@@ -92,7 +92,7 @@ El f_s medido (0.199) y el equivalente de la capacidad (0.247) difieren 1.24×. 
 | s_in medido (span del nivel 0) | P=2: 1.80x, P=4: 3.17x, P=8: 3.86x, P=12: 4.55x |
 | s_in medido (todos los spans) | P=2: 1.83x, P=4: 2.70x, P=8: 3.22x, P=12: 3.69x |
 | cobertura del modelo con s_in MEDIDO | 61.8 % |
-| prefijo serial de la Etapa 2 en P_max (s) / % de T_dc | 0.0550 / 1.25 % |
+| prefijo serial de la Etapa 2 en P_max (s) / % de T_dc | 0.0277 / 0.63 % |
 
 La cobertura es la fracción del trabajo de fusión que se modela con una curva s_in medida. El resto (niveles con 2^l ≥ P_eff) se modela como escalado perfecto a la capacidad de la máquina: es un supuesto, no una medición, y va declarado. Si la cobertura es baja, el ajuste de M2 no valida nada.
 
@@ -103,15 +103,15 @@ La cobertura es la fracción del trabajo de fusión que se modela con una curva 
 
 | P | T_par (s) | dispersión min-max % | S vs dc | S: IC 95 % | E = S/P | Karp-Flatt (base par(1)) | T_par − T_dc/P (s) | S/capacidad | cota operativa | Amdahl con f_s declarado | M2 con P_eff | avisos |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 6.966 | 6.2 | 1.02 | 0.98–1.04 | 1.02 | n/a | -0.12 | 1.02 | 1.00 | 1.00 | 1.61 | brecha dentro del ruido; cota por span omitida: otra sesión |
-| 2 | 4.164 | 10.1 | 1.70 | 1.62–1.80 | 0.85 | 0.196 | 0.62 | 0.98 | 1.74 | 1.97 | 2.78 | dispersión 10 %; brecha dentro del ruido; cota por span omitida: otra sesión |
-| 4 | 2.803 | 18.2 | 2.53 | 2.23–2.66 | 0.63 | 0.203 | 1.03 | 0.85 | 2.97 | 3.83 | 4.53 | dispersión 18 %; 15 % bajo la cota; cota por span omitida: otra sesión |
-| 8 | 2.192 | 12.6 | 3.23 | 3.09–3.51 | 0.40 | 0.217 | 1.31 | 0.92 | 3.50 | 7.24 | 5.26 | dispersión 13 %; brecha dentro del ruido; cota por span omitida: otra sesión |
-| 12 | 1.765 | 22.0 | 4.02 | 3.35–4.10 | 0.33 | 0.185 | 1.17 | 0.99 | 4.04 | 10.31 | 5.88 | dispersión 22 %; brecha dentro del ruido; cota por span omitida: otra sesión |
+| 1 | 4.061 | 3.0 | 0.95 | 0.94–0.97 | 0.95 | n/a | 0.21 | 0.95 | 1.00 | 1.00 | 0.88 | 5 % bajo la cota; cota por span omitida: otra sesión |
+| 2 | 2.437 | 21.4 | 1.58 | 1.41–1.74 | 0.79 | 0.200 | 0.51 | 0.91 | 1.74 | 1.97 | 1.51 | dispersión 21 %; 9 % bajo la cota; cota por span omitida: otra sesión |
+| 4 | 1.581 | 19.1 | 2.43 | 2.15–2.60 | 0.61 | 0.186 | 0.62 | 0.82 | 2.97 | 3.83 | 2.46 | dispersión 19 %; 18 % bajo la cota; cota por span omitida: otra sesión |
+| 8 | 1.131 | 30.9 | 3.40 | 3.00–4.13 | 0.42 | 0.176 | 0.65 | 0.97 | 3.50 | 7.24 | 2.85 | dispersión 31 %; brecha dentro del ruido; cota por span omitida: otra sesión |
+| 12 | 0.909 | 20.7 | 4.23 | 3.93–4.87 | 0.35 | 0.153 | 0.59 | 1.05 | 4.04 | 10.31 | 3.19 | dispersión 21 %; brecha dentro del ruido; cota por span omitida: otra sesión |
 
-Sobrecosto de par(1) frente a dc: -1.7 % (dentro del ruido si |Δ| < dispersión). El Karp-Flatt usa par(1) como base.
+Sobrecosto de par(1) frente a dc: +5.6 % (dentro del ruido si |Δ| < dispersión). El Karp-Flatt usa par(1) como base.
 
-Con P nominal, M2 daría 12.35x en P=12; eso excede la capacidad medida de la máquina (4.04) y por eso NO se usa como predicción ni se dibuja. Sólo se publica M2 con P_eff.
+Con P nominal, M2 daría 6.70x en P=12; eso excede la capacidad medida de la máquina (4.04) y por eso NO se usa como predicción ni se dibuja. Sólo se publica M2 con P_eff.
 
 ![Aceleración medida con su intervalo, cota operativa y M2 con capacidad medida](fig_amdahl_speedup_10M.svg)
 
@@ -320,14 +320,14 @@ La extensión procesa exactamente la mitad de los caracteres de la fusión en CA
 |---|---|---|
 | f_s declarado = (setup+finish)/T_dc | 0.0098 | lo que NO escala por ser preparación/finalización |
 | S_max declarado = 1/f_s | 101.6 | cota superior si el resto escalara perfecto |
-| f_s medido (mediana de Karp-Flatt) | 0.201 | lo que la medición implica, con T_par(1) como base |
-| 1/f_s medido (extrapolación de Amdahl, no cota operativa) | 4.97 | cota que impone el comportamiento observado si f_s fuera constante |
+| f_s medido (mediana de Karp-Flatt) | 0.252 | lo que la medición implica, con T_par(1) como base |
+| 1/f_s medido (extrapolación de Amdahl, no cota operativa) | 3.97 | cota que impone el comportamiento observado si f_s fuera constante |
 | fracción serial equivalente de la capacidad 1/capacidad(P_max) | 0.247 | cota que impone la máquina, no el algoritmo |
 | capacidad(P_max) (núcleos-P equivalentes) | 4.04 | denominador honesto de la eficiencia |
 
-El f_s declarado y el medido difieren 20.5×: la Ley de Amdahl no está refutada, lo que estaba mal era el f_s. Con f_s = (setup+finish)/T_dc Amdahl predice 102× y se miden 3.76× con base par(1) (3.72× con base dc; la diferencia es el sobrecosto de par(1)). Ese contraste es el argumento del informe, no una tabla de modelo.
+El f_s declarado y el medido difieren 25.6×: la Ley de Amdahl no está refutada, lo que estaba mal era el f_s. Con f_s = (setup+finish)/T_dc Amdahl predice 102× y se miden 3.32× con base par(1) (3.34× con base dc; la diferencia es el sobrecosto de par(1)). Ese contraste es el argumento del informe, no una tabla de modelo.
 
-El f_s medido (0.201) y el equivalente de la capacidad (0.247) difieren 1.23×. No son el mismo objeto: el primero es el término serial de un ajuste de UN parámetro y el segundo es el límite de la máquina. La diferencia es la firma de que el término serial crece con P (ver el prefijo de la Etapa 2), algo que la forma clásica de Amdahl no puede representar.
+El f_s medido (0.252) y el equivalente de la capacidad (0.247) difieren 0.98×. No son el mismo objeto: el primero es el término serial de un ajuste de UN parámetro y el segundo es el límite de la máquina. La diferencia es la firma de que el término serial crece con P (ver el prefijo de la Etapa 2), algo que la forma clásica de Amdahl no puede representar.
 
 
 ### 4. Modelo 2 (ruta crítica del árbol)
@@ -341,7 +341,7 @@ El f_s medido (0.201) y el equivalente de la capacidad (0.247) difieren 1.23×. 
 | s_in medido (span del nivel 0) | P=2: 1.83x, P=4: 2.70x, P=8: 3.22x, P=12: 3.69x |
 | s_in medido (todos los spans) | P=2: 1.83x, P=4: 2.70x, P=8: 3.22x, P=12: 3.69x |
 | cobertura del modelo con s_in MEDIDO | 56.7 % |
-| prefijo serial de la Etapa 2 en P_max (s) / % de T_dc | 0.3547 / 1.06 % |
+| prefijo serial de la Etapa 2 en P_max (s) / % de T_dc | 0.2051 / 0.61 % |
 
 La cobertura es la fracción del trabajo de fusión que se modela con una curva s_in medida. El resto (niveles con 2^l ≥ P_eff) se modela como escalado perfecto a la capacidad de la máquina: es un supuesto, no una medición, y va declarado. Si la cobertura es baja, el ajuste de M2 no valida nada.
 
@@ -352,15 +352,15 @@ La cobertura es la fracción del trabajo de fusión que se modela con una curva 
 
 | P | T_par (s) | dispersión min-max % | S vs dc | S: IC 95 % | E = S/P | Karp-Flatt (base par(1)) | T_par − T_dc/P (s) | S/capacidad | cota operativa | Amdahl con f_s declarado | M2 con P_eff | avisos |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 48.498 | 9.0 | 0.99 | 0.92–1.00 | 0.99 | n/a | 0.51 | 0.99 | 1.00 | 1.00 | 1.43 | brecha dentro del ruido; cota por span omitida: otra sesión |
-| 2 | 29.526 | 6.6 | 1.63 | 1.56–1.66 | 0.81 | 0.218 | 5.53 | 0.93 | 1.74 | 1.98 | 2.48 | 7 % bajo la cota; cota por span omitida: otra sesión |
-| 4 | 19.508 | 15.1 | 2.46 | 2.17–2.51 | 0.61 | 0.203 | 7.51 | 0.83 | 2.97 | 3.89 | 4.00 | dispersión 15 %; 17 % bajo la cota; cota por span omitida: otra sesión |
-| 8 | 14.505 | 6.7 | 3.31 | 3.22–3.44 | 0.41 | 0.199 | 8.51 | 0.94 | 3.50 | 7.48 | 4.63 | 6 % bajo la cota; cota por span omitida: otra sesión |
-| 12 | 12.913 | 3.7 | 3.72 | 3.66–3.79 | 0.31 | 0.200 | 8.91 | 0.92 | 4.04 | 10.83 | 5.17 | 8 % bajo la cota; cota por span omitida: otra sesión |
+| 1 | 28.109 | 1.1 | 1.01 | 1.00–1.01 | 1.01 | n/a | -0.15 | 1.01 | 1.00 | 1.00 | 0.84 | brecha dentro del ruido; cota por span omitida: otra sesión |
+| 2 | 17.943 | 2.4 | 1.57 | 1.55–1.58 | 0.79 | 0.277 | 3.81 | 0.90 | 1.74 | 1.98 | 1.46 | 10 % bajo la cota; cota por span omitida: otra sesión |
+| 4 | 12.370 | 8.4 | 2.28 | 2.20–2.39 | 0.57 | 0.253 | 5.31 | 0.77 | 2.97 | 3.89 | 2.36 | 23 % bajo la cota; cota por span omitida: otra sesión |
+| 8 | 9.675 | 7.2 | 2.92 | 2.87–3.09 | 0.37 | 0.250 | 6.14 | 0.83 | 3.50 | 7.48 | 2.73 | 17 % bajo la cota; cota por span omitida: otra sesión |
+| 12 | 8.473 | 10.4 | 3.34 | 3.24–3.61 | 0.28 | 0.238 | 6.12 | 0.82 | 4.04 | 10.83 | 3.04 | dispersión 10 %; 18 % bajo la cota; cota por span omitida: otra sesión |
 
-Sobrecosto de par(1) frente a dc: +1.1 % (dentro del ruido si |Δ| < dispersión). El Karp-Flatt usa par(1) como base.
+Sobrecosto de par(1) frente a dc: -0.5 % (dentro del ruido si |Δ| < dispersión). El Karp-Flatt usa par(1) como base.
 
-Con P nominal, M2 daría 10.71x en P=12; eso excede la capacidad medida de la máquina (4.04) y por eso NO se usa como predicción ni se dibuja. Sólo se publica M2 con P_eff.
+Con P nominal, M2 daría 6.30x en P=12; eso excede la capacidad medida de la máquina (4.04) y por eso NO se usa como predicción ni se dibuja. Sólo se publica M2 con P_eff.
 
 ![Aceleración medida con su intervalo, cota operativa y M2 con capacidad medida](fig_amdahl_speedup_50M.svg)
 
@@ -371,8 +371,8 @@ Con P nominal, M2 daría 10.71x en P=12; eso excede la capacidad medida de la m�
 
 | dataset | T_dc (s) | f_s declarado | S_max declarado | f_s medido | cota por span | cota operativa |
 |---|---|---|---|---|---|---|
-| 10M | 4.408 | 0.0149 | 66.9 | 0.199 | 3.37x | 3.37x |
-| 50M | 33.492 | 0.0098 | 101.6 | 0.201 | 3.43x | 3.43x |
+| 10M | 4.408 | 0.0149 | 66.9 | 0.181 | 3.37x | 3.37x |
+| 50M | 33.492 | 0.0098 | 101.6 | 0.252 | 3.43x | 3.43x |
 
 
 ## Capacidad efectiva de la CPU
@@ -402,16 +402,16 @@ capacidad(P) = Σ_i T1/T_i con P copias INDEPENDIENTES de dc. Si la degradación
 
 | dataset | P | prefijo serial (s) | × vs P=1 |
 |---|---|---|---|
-| 10M | 1 | 0.0259 | 1.00 |
-| 10M | 2 | 0.0301 | 1.16 |
-| 10M | 4 | 0.0331 | 1.28 |
-| 10M | 8 | 0.0474 | 1.83 |
-| 10M | 12 | 0.0550 | 2.13 |
-| 50M | 1 | 0.1420 | 1.00 |
-| 50M | 2 | 0.1985 | 1.40 |
-| 50M | 4 | 0.2112 | 1.49 |
-| 50M | 8 | 0.2771 | 1.95 |
-| 50M | 12 | 0.3547 | 2.50 |
+| 10M | 1 | 0.0136 | 1.00 |
+| 10M | 2 | 0.0145 | 1.07 |
+| 10M | 4 | 0.0177 | 1.30 |
+| 10M | 8 | 0.0255 | 1.87 |
+| 10M | 12 | 0.0277 | 2.04 |
+| 50M | 1 | 0.0860 | 1.00 |
+| 50M | 2 | 0.0937 | 1.09 |
+| 50M | 4 | 0.1054 | 1.23 |
+| 50M | 8 | 0.1550 | 1.80 |
+| 50M | 12 | 0.2051 | 2.39 |
 
 El prefijo es O(mL) y lo ejecuta una sola hebra por fusión, pero su costo sube con P porque la Etapa 1 paralela deja `gap` fuera de caché y el prefijo lo vuelve a leer desde DRAM. Un término serial que crece con P rompe la hipótesis de f_s constante de la Ley de Amdahl: hay que reportarlo, no promediarlo.
 
@@ -453,9 +453,9 @@ Dispersión con pinning 16.5 % vs sin pinning 13.3 % (misma sesión, orden alter
 
 - Cota de referencia por dataset: se usa la de capacidad; la de span se informa pero no se compara con el speedup porque `seq_levels` es de otra sesión. Span medido: 10M: span 3.37x → cota usada 4.04x; 20M: span 3.17x → cota usada 4.04x; 30M: span 3.30x → cota usada 4.04x; 50M: span 3.43x → cota usada 4.04x (capacidad de la máquina: 4.04x).
 
-- 10M en P=12: medido 4.02x con IC 95 % 3.35–4.10 frente a una cota de 4.04x. **La diferencia NO es distinguible del ruido**: no se puede afirmar que se haya alcanzado el límite. La cota por span (3.37x) se omite: `seq_levels` es de otra sesión; la cota usada es la capacidad efectiva, medida con el mismo protocolo que el speedup.
+- 10M en P=12: medido 4.23x con IC 95 % 3.93–4.87 frente a una cota de 4.04x. **La diferencia NO es distinguible del ruido**: no se puede afirmar que se haya alcanzado el límite. La cota por span (3.37x) se omite: `seq_levels` es de otra sesión; la cota usada es la capacidad efectiva, medida con el mismo protocolo que el speedup.
 
-- 50M en P=12: medido 3.72x con IC 95 % 3.66–3.79 frente a una cota de 4.04x. La brecha es 8 % y queda fuera del intervalo: **aquí sí hay trabajo que el modelo no aprovecha**. La cota por span (3.43x) se omite: `seq_levels` es de otra sesión; la cota usada es la capacidad efectiva, medida con el mismo protocolo que el speedup.
+- 50M en P=12: medido 3.34x con IC 95 % 3.24–3.61 frente a una cota de 4.04x. La brecha es 18 % y queda fuera del intervalo: **aquí sí hay trabajo que el modelo no aprovecha**. La cota por span (3.43x) se omite: `seq_levels` es de otra sesión; la cota usada es la capacidad efectiva, medida con el mismo protocolo que el speedup.
 
 - 10M: el costo por extensión (nivel completo) cae de 159 ns (span 10,000,001) a 32 ns (span 39,063), un factor 5.0. Ese gradiente con el tamaño del working set sugiere que el costo lo fija la memoria y no la operación: el margen que queda es de accesos, no de hebras.
 
@@ -470,6 +470,6 @@ Dispersión con pinning 16.5 % vs sin pinning 13.3 % (misma sesión, orden alter
 
 ## Avisos de validez
 
-- 10M: el T_dc de amdahl_runs (7.089 s) difiere 60.8 % del de seq_clean (4.408 s): son sesiones distintas. Los speedups usan amdahl_runs y las fases usan seq_clean; con más de 10 % la cota por span (que sale de `seq_levels`) NO se usa y se compara sólo contra la capacidad, medida con el mismo protocolo que el speedup.
+- 10M: el T_dc de amdahl_runs (3.846 s) difiere 12.8 % del de seq_clean (4.408 s): son sesiones distintas. Los speedups usan amdahl_runs y las fases usan seq_clean; con más de 10 % la cota por span (que sale de `seq_levels`) NO se usa y se compara sólo contra la capacidad, medida con el mismo protocolo que el speedup.
 
-- 50M: el T_dc de amdahl_runs (47.985 s) difiere 43.3 % del de seq_clean (33.492 s): son sesiones distintas. Los speedups usan amdahl_runs y las fases usan seq_clean; con más de 10 % la cota por span (que sale de `seq_levels`) NO se usa y se compara sólo contra la capacidad, medida con el mismo protocolo que el speedup.
+- 50M: el T_dc de amdahl_runs (28.258 s) difiere 15.6 % del de seq_clean (33.492 s): son sesiones distintas. Los speedups usan amdahl_runs y las fases usan seq_clean; con más de 10 % la cota por span (que sale de `seq_levels`) NO se usa y se compara sólo contra la capacidad, medida con el mismo protocolo que el speedup.
