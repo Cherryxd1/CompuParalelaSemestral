@@ -1,0 +1,156 @@
+verify 10M
+verify dc n=10000000 -> OK
+verify par n=10000000 -> OK
+verify parsm n=10000000 -> OK
+verify 50M
+verify dc n=50000000 -> OK
+verify par n=50000000 -> OK
+verify parsm n=50000000 -> OK
+== warmup ==
+  10M dc P=0 rep=0 sec=4.343047
+  10M par P=1 rep=0 sec=4.040458
+  10M parsm P=1 rep=0 sec=3.668552
+  10M par P=2 rep=0 sec=2.229175
+  10M parsm P=2 rep=0 sec=2.582898
+  10M par P=4 rep=0 sec=1.475221
+  10M parsm P=4 rep=0 sec=2.315738
+  10M par P=8 rep=0 sec=1.012824
+  10M parsm P=8 rep=0 sec=1.906730
+  10M par P=12 rep=0 sec=0.778383
+  10M parsm P=12 rep=0 sec=1.873006
+  50M dc P=0 rep=0 sec=27.670342
+  50M par P=1 rep=0 sec=27.643687
+  50M parsm P=1 rep=0 sec=27.491270
+  50M par P=2 rep=0 sec=17.794184
+  50M parsm P=2 rep=0 sec=20.687970
+  50M par P=4 rep=0 sec=12.645697
+  50M parsm P=4 rep=0 sec=19.577023
+  50M par P=8 rep=0 sec=9.325374
+  50M parsm P=8 rep=0 sec=17.431041
+  50M par P=12 rep=0 sec=8.657974
+  50M parsm P=12 rep=0 sec=17.285937
+== tiempos limpios (5 reps, orden alternado) ==
+  10M dc P=0 rep=1 sec=3.869186
+  10M par P=1 rep=1 sec=4.013406
+  10M parsm P=1 rep=1 sec=4.307109
+  10M par P=2 rep=1 sec=5.311359
+  10M parsm P=2 rep=1 sec=3.351538
+  10M par P=4 rep=1 sec=2.143357
+  10M parsm P=4 rep=1 sec=3.337205
+  10M par P=8 rep=1 sec=1.533544
+  10M parsm P=8 rep=1 sec=2.743221
+  10M par P=12 rep=1 sec=1.617533
+  10M parsm P=12 rep=1 sec=2.710151
+  50M dc P=0 rep=1 sec=35.728802
+  50M par P=1 rep=1 sec=33.578669
+  50M parsm P=1 rep=1 sec=36.597216
+  50M par P=2 rep=1 sec=24.466297
+  50M parsm P=2 rep=1 sec=26.865746
+  50M par P=4 rep=1 sec=18.122429
+  50M parsm P=4 rep=1 sec=23.658993
+  50M par P=8 rep=1 sec=16.527774
+  50M parsm P=8 rep=1 sec=22.309585
+  50M par P=12 rep=1 sec=11.679878
+  50M parsm P=12 rep=1 sec=22.472829
+  10M parsm P=12 rep=2 sec=3.914047
+  10M par P=12 rep=2 sec=2.546796
+  10M parsm P=8 rep=2 sec=4.206735
+  10M par P=8 rep=2 sec=1.843276
+  10M parsm P=4 rep=2 sec=4.085324
+  10M par P=4 rep=2 sec=2.409617
+  10M parsm P=2 rep=2 sec=3.849562
+  10M par P=2 rep=2 sec=3.290808
+  10M parsm P=1 rep=2 sec=6.006577
+  10M par P=1 rep=2 sec=6.611616
+  10M dc P=0 rep=2 sec=5.541925
+  50M parsm P=12 rep=2 sec=21.271003
+  50M par P=12 rep=2 sec=10.878622
+  50M parsm P=8 rep=2 sec=22.573204
+  50M par P=8 rep=2 sec=12.644858
+  50M parsm P=4 rep=2 sec=25.432630
+  50M par P=4 rep=2 sec=16.785624
+  50M parsm P=2 rep=2 sec=28.594403
+  50M par P=2 rep=2 sec=31.113190
+  50M parsm P=1 rep=2 sec=44.117501
+  50M par P=1 rep=2 sec=47.118451
+  50M dc P=0 rep=2 sec=39.993351
+  10M dc P=0 rep=3 sec=4.944117
+  10M par P=1 rep=3 sec=5.292189
+  10M parsm P=1 rep=3 sec=4.227638
+  10M par P=2 rep=3 sec=2.672205
+  10M parsm P=2 rep=3 sec=3.034970
+  10M par P=4 rep=3 sec=1.885257
+  10M parsm P=4 rep=3 sec=3.480746
+  10M par P=8 rep=3 sec=1.612043
+  10M parsm P=8 rep=3 sec=2.634890
+  10M par P=12 rep=3 sec=1.108512
+  10M parsm P=12 rep=3 sec=2.300936
+  50M dc P=0 rep=3 sec=30.232687
+  50M par P=1 rep=3 sec=28.533219
+  50M parsm P=1 rep=3 sec=28.416721
+  50M par P=2 rep=3 sec=18.983321
+  50M parsm P=2 rep=3 sec=21.898909
+  50M par P=4 rep=3 sec=13.447072
+  50M parsm P=4 rep=3 sec=20.984334
+  50M par P=8 rep=3 sec=12.045536
+  50M parsm P=8 rep=3 sec=18.226233
+  50M par P=12 rep=3 sec=9.055169
+  50M parsm P=12 rep=3 sec=17.565483
+  10M parsm P=12 rep=4 sec=2.583775
+  10M par P=12 rep=4 sec=1.295401
+  10M parsm P=8 rep=4 sec=2.457277
+  10M par P=8 rep=4 sec=1.359996
+  10M parsm P=4 rep=4 sec=2.721756
+  10M par P=4 rep=4 sec=1.738737
+  10M parsm P=2 rep=4 sec=2.842054
+  10M par P=2 rep=4 sec=2.419682
+  10M parsm P=1 rep=4 sec=4.259096
+  10M par P=1 rep=4 sec=3.980723
+  10M dc P=0 rep=4 sec=3.788093
+  50M parsm P=12 rep=4 sec=17.453482
+  50M par P=12 rep=4 sec=8.688758
+  50M parsm P=8 rep=4 sec=17.985251
+  50M par P=8 rep=4 sec=10.637797
+  50M parsm P=4 rep=4 sec=20.270216
+  50M par P=4 rep=4 sec=13.472415
+  50M parsm P=2 rep=4 sec=21.925917
+  50M par P=2 rep=4 sec=18.954409
+  50M parsm P=1 rep=4 sec=28.207501
+  50M par P=1 rep=4 sec=28.753774
+  50M dc P=0 rep=4 sec=28.143929
+  10M dc P=0 rep=5 sec=4.144167
+  10M par P=1 rep=5 sec=4.200648
+  10M parsm P=1 rep=5 sec=3.985687
+  10M par P=2 rep=5 sec=2.416210
+  10M parsm P=2 rep=5 sec=2.920634
+  10M par P=4 rep=5 sec=1.575476
+  10M parsm P=4 rep=5 sec=2.575521
+  10M par P=8 rep=5 sec=1.195182
+  10M parsm P=8 rep=5 sec=2.286607
+  10M par P=12 rep=5 sec=1.043957
+  10M parsm P=12 rep=5 sec=2.146129
+  50M dc P=0 rep=5 sec=28.142906
+  50M par P=1 rep=5 sec=28.369904
+  50M parsm P=1 rep=5 sec=28.290598
+  50M par P=2 rep=5 sec=18.750025
+  50M parsm P=2 rep=5 sec=22.417593
+  50M par P=4 rep=5 sec=13.356710
+  50M parsm P=4 rep=5 sec=20.108858
+  50M par P=8 rep=5 sec=10.506096
+  50M parsm P=8 rep=5 sec=18.066600
+  50M par P=12 rep=5 sec=8.686006
+  50M parsm P=12 rep=5 sec=18.325848
+== par_prefix (1 reps) ==
+  prof 10M par P=1 rep=1
+  prof 10M par P=2 rep=1
+  prof 10M par P=4 rep=1
+  prof 10M par P=8 rep=1
+  prof 10M par P=12 rep=1
+  prof 50M par P=1 rep=1
+  prof 50M par P=2 rep=1
+  prof 50M par P=4 rep=1
+  prof 50M par P=8 rep=1
+  prof 50M par P=12 rep=1
+== DONE ==
+escrito: profiling/results/amdahl_runs_parsm.csv  profiling/results/amdahl_prefix_parsm.csv  profiling/results/amdahl_meta_parsm.txt
+runs limpias registradas: 110  |  filas par_prefix: 10  |  fallos: 0

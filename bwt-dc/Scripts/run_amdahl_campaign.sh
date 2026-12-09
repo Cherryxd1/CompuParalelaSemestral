@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Campaña de medición para el análisis de Amdahl (dc vs par, MISMO protocolo).
+# Campaña de medición para el análisis de Amdahl (dc vs par [vs parsm], MISMO protocolo).
 #
 # Por qué existe: run_clean_timings.sh no fija CPU para dc, mientras que la campaña
 # secuencial sí (taskset). Mezclar ambas introduce una línea base distinta (dc 50M:
@@ -14,6 +14,8 @@
 # Variables (todas opcionales):
 #   DS="10M 50M"  PLIST="1 2 4 8 12"  REPS=5  PROF_REPS=3  LEAF=32768  GRAIN=16384
 #   PIN_MODE=pack|none  PIN_BASE=0   VERIFY=0|1
+#   WITH_PARSM=0|1  (1: mide además parsm = árbol paralelo + merge_seq, mismo pinning que par)
+#   OUT_TAG=""      (sufijo de los archivos de salida, p. ej. OUT_TAG=_parsm -> amdahl_runs_parsm.csv)
 #     pack: dc y par P=1 en el CPU PIN_BASE; par P usa los CPU PIN_BASE..PIN_BASE+P-1
 #     none: sin taskset (OMP_PLACES=cores), útil solo para comparar contra pack
 #
@@ -37,6 +39,8 @@ PROF_REPS=${PROF_REPS:-3}
 PIN_MODE=${PIN_MODE:-pack}
 PIN_BASE=${PIN_BASE:-0}
 VERIFY=${VERIFY:-0}
+WITH_PARSM=${WITH_PARSM:-0}
+OUT_TAG=${OUT_TAG:-}
 
 read -ra DS_ARR <<< "$DS"
 read -ra P_ARR <<< "$PLIST"
@@ -58,6 +62,11 @@ done
 [[ "$PIN_BASE" =~ ^[0-9]+$ ]] || die "PIN_BASE debe ser un entero (recibido: '$PIN_BASE')"
 [[ "$LEAF" =~ ^[0-9]+$ ]] && [ "$LEAF" -ge 1 ] || die "LEAF debe ser un entero >= 1 (recibido: '$LEAF')"
 [[ "$GRAIN" =~ ^[0-9]+$ ]] && [ "$GRAIN" -ge 1 ] || die "GRAIN debe ser un entero >= 1 (recibido: '$GRAIN')"
+case "$WITH_PARSM" in
+    0|1) ;;
+    *) die "WITH_PARSM debe ser 0 o 1 (recibido: '$WITH_PARSM')" ;;
+esac
+[[ "$OUT_TAG" =~ ^[A-Za-z0-9_.-]*$ ]] || die "OUT_TAG solo admite letras, dígitos y _ . -"
 case "$PIN_MODE" in
     pack|none) ;;
     *) die "PIN_MODE debe ser 'pack' o 'none' (recibido: '$PIN_MODE')" ;;
@@ -71,9 +80,9 @@ if [ "$PIN_MODE" = pack ] && ! command -v taskset >/dev/null 2>&1; then
     die "taskset no disponible; usa PIN_MODE=none"
 fi
 
-RUNS=profiling/results/amdahl_runs.csv
-PREF=profiling/results/amdahl_prefix.csv
-META=profiling/results/amdahl_meta.txt
+RUNS=profiling/results/amdahl_runs${OUT_TAG}.csv
+PREF=profiling/results/amdahl_prefix${OUT_TAG}.csv
+META=profiling/results/amdahl_meta${OUT_TAG}.txt
 
 {
     echo "fecha:      $(date -Is)"
@@ -83,7 +92,9 @@ META=profiling/results/amdahl_meta.txt
     echo "nproc:      $NCPU"
     echo "pin_mode:   $PIN_MODE  pin_base=$PIN_BASE"
     echo "leaf/grain: $LEAF/$GRAIN"
-    echo "datasets:   $DS   P: $PLIST   reps=$REPS prof_reps=$PROF_REPS"
+    echo "datasets:   $DS   P: $PLIST   reps=$REPS prof_reps=$PROF_REPS  with_parsm=$WITH_PARSM"
+    echo "flags:      $(grep -m1 '^CXXFLAGS' Makefile 2>/dev/null || echo n/a)"
+    echo "dirty:      $(git status --porcelain 2>/dev/null | grep -c '^ M' || true) archivos modificados sin commit"
     echo "compilador: $(g++ --version | head -1)"
 } > "$META"
 
@@ -109,6 +120,7 @@ for P in "${P_ARR[@]}"; do
         continue
     fi
     configs+=("par $P")
+    if [ "$WITH_PARSM" = 1 ]; then configs+=("parsm $P"); fi
 done
 
 TMPD=$(mktemp -d)
@@ -127,7 +139,7 @@ one_run() {  # $1=ds $2=algo $3=P $4=rep ; rep=0 -> warmup (no se registra)
         /usr/bin/time -v $pin ./bwt run dc "data/dna_$ds" 0 "$LEAF" "$GRAIN" \
             >"$TMPD/o" 2>"$TMPD/e" || true
     else
-        env $(omp_env "$P") /usr/bin/time -v $pin ./bwt run par "data/dna_$ds" 0 "$LEAF" "$GRAIN" \
+        env $(omp_env "$P") /usr/bin/time -v $pin ./bwt run "$algo" "data/dna_$ds" 0 "$LEAF" "$GRAIN" \
             >"$TMPD/o" 2>"$TMPD/e" || true
     fi
     # OJO: sin '|| true', un grep sin coincidencia aborta TODO el script por set -e.
